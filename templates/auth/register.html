@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Account - ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 3rem 1.5rem 5rem; max-width: 560px;">
+  <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2.5rem; border: 1px solid var(--border); box-shadow: var(--shadow-md);">
+    
+    <div style="text-align: center; margin-bottom: 2rem;">
+      <div style="width: 48px; height: 48px; background: var(--primary-light); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 1.35rem;">
+        <i class="fa-solid fa-user-plus"></i>
+      </div>
+      <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main);">Create Customer Account</h1>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
+        Register in MySQL database with secure password hashing
+      </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.register') }}">
+      
+      <div style="margin-bottom: 1.25rem;">
+        <label for="full_name" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          Full Name <span style="color: var(--danger);">*</span>
+        </label>
+        <div class="search-box">
+          <i class="fa-solid fa-user search-icon"></i>
+          <input
+            type="text"
+            id="full_name"
+            name="full_name"
+            class="search-input"
+            style="padding-left: 2.3rem;"
+            placeholder="e.g. Jane Doe"
+            value="{{ full_name or '' }}"
+            required
+          >
+        </div>
+      </div>
+
+      <div style="margin-bottom: 1.25rem;">
+        <label for="email" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          Email Address <span style="color: var(--danger);">*</span>
+        </label>
+        <div class="search-box">
+          <i class="fa-solid fa-envelope search-icon"></i>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            class="search-input"
+            style="padding-left: 2.3rem;"
+            placeholder="name@example.com"
+            value="{{ email or '' }}"
+            required
+          >
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <label for="password" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+            Password (6+ chars) <span style="color: var(--danger);">*</span>
+          </label>
+          <div class="search-box">
+            <i class="fa-solid fa-lock search-icon"></i>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              class="search-input"
+              style="padding-left: 2.3rem;"
+              placeholder="••••••••"
+              minlength="6"
+              required
+            >
+          </div>
+        </div>
+
+        <div>
+          <label for="confirm_password" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+            Confirm Password <span style="color: var(--danger);">*</span>
+          </label>
+          <div class="search-box">
+            <i class="fa-solid fa-shield-check search-icon"></i>
+            <input
+              type="password"
+              id="confirm_password"
+              name="confirm_password"
+              class="search-input"
+              style="padding-left: 2.3rem;"
+              placeholder="••••••••"
+              minlength="6"
+              required
+            >
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 1.25rem;">
+        <label for="phone" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          Phone Number (Optional)
+        </label>
+        <div class="search-box">
+          <i class="fa-solid fa-phone search-icon"></i>
+          <input
+            type="tel"
+            id="phone"
+            name="phone"
+            class="search-input"
+            style="padding-left: 2.3rem;"
+            placeholder="+1 (555) 012-3456"
+            value="{{ phone or '' }}"
+          >
+        </div>
+      </div>
+
+      <div style="margin-bottom: 1.5rem;">
+        <label for="address" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          Default Shipping Address (Optional)
+        </label>
+        <textarea
+          id="address"
+          name="address"
+          class="search-input"
+          style="padding: 0.6rem 0.8rem; min-height: 70px; resize: vertical;"
+          placeholder="Street address, City, State, ZIP..."
+        >{{ address or '' }}</textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem; font-size: 1rem;">
+        <i class="fa-solid fa-user-plus"></i> Register Account
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 1.75rem; font-size: 0.875rem; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 1.25rem;">
+      Already registered? 
+      <a href="{{ url_for('auth.login') }}" style="color: var(--primary); font-weight: 700;">
+        Sign In
+      </a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

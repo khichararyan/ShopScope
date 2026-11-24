@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}Email Verification &bull; ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 4rem 1.5rem 6rem; max-width: 500px;">
+  <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2.5rem; border: 1px solid var(--border); box-shadow: var(--shadow-md);">
+    
+    <div style="text-align: center; margin-bottom: 2rem;">
+      <div style="width: 52px; height: 52px; background: #e0e7ff; color: #4338ca; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-size: 1.4rem;">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); margin: 0 0 0.4rem;">
+        {% if purpose == 'password_reset' %}Reset Your Password{% else %}Login with Email OTP{% endif %}
+      </h1>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">
+        {% if purpose == 'password_reset' %}
+          Enter your registered email address to receive a secure password reset code.
+        {% else %}
+          Forgot your password? Get a 6-digit one-time code to sign in instantly.
+        {% endif %}
+      </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.request_otp') }}">
+      <div style="margin-bottom: 1.25rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          What would you like to do?
+        </label>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 0.82rem; cursor: pointer;">
+            <input type="radio" name="purpose" value="login" {% if purpose != 'password_reset' %}checked{% endif %}>
+            <strong>Login with OTP</strong>
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 0.82rem; cursor: pointer;">
+            <input type="radio" name="purpose" value="password_reset" {% if purpose == 'password_reset' %}checked{% endif %}>
+            <strong>Reset Password</strong>
+          </label>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 1.5rem;">
+        <label for="email" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.4rem;">
+          Registered Email Address
+        </label>
+        <div class="search-box">
+          <i class="fa-solid fa-envelope search-icon"></i>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            class="search-input"
+            style="padding-left: 2.3rem;"
+            placeholder="your-email@example.com"
+            value="{{ email or '' }}"
+            required
+            autocomplete="email"
+          >
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem; font-size: 0.95rem;">
+        <i class="fa-solid fa-paper-plane" style="margin-right: 0.35rem;"></i> Send 6-Digit Verification Code
+      </button>
+    </form>
+
+    <div style="text-align: center; margin-top: 1.75rem; font-size: 0.875rem; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 1.25rem;">
+      Remembered your password? 
+      <a href="{{ url_for('auth.login') }}" style="color: var(--primary); font-weight: 700;">
+        Back to Password Sign In
+      </a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

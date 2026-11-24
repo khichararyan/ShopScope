@@ -1,0 +1,65 @@
+Employee_ID,Department,Job_Role,Years_At_Company,Monthly_Salary,Performance_Rating,Overtime,Satisfaction_Score,Attrition
+EMP-5001,Marketing,SEO Specialist,12,119325,3,Yes,5,No
+EMP-5002,Marketing,Content Strategist,5,70970,5,No,4,No
+EMP-5003,Human Resources,HR Generalist,1,50739,2,Yes,4,No
+EMP-5004,Finance,Risk Officer,2,61691,2,Yes,1,No
+EMP-5005,Marketing,Product Marketer,4,71054,2,Yes,4,No
+EMP-5006,Finance,Financial Analyst,7,72821,3,No,2,Yes
+EMP-5007,Finance,Financial Analyst,14,129103,4,No,1,Yes
+EMP-5008,Marketing,Content Strategist,3,54761,4,Yes,5,Yes
+EMP-5009,Finance,Risk Officer,13,124338,4,Yes,4,Yes
+EMP-5010,Marketing,Product Marketer,11,102600,3,No,4,No
+EMP-5011,Sales,Sales Executive,5,63865,5,No,3,No
+EMP-5012,Sales,Business Development Rep,1,49808,5,No,3,No
+EMP-5013,Human Resources,Recruitment Specialist,14,128709,2,Yes,5,No
+EMP-5014,Human Resources,HR Generalist,1,38747,2,No,4,No
+EMP-5015,Finance,Accountant,7,88772,3,No,2,No
+EMP-5016,Engineering,Tech Lead,5,63923,5,Yes,2,Yes
+EMP-5017,Finance,Risk Officer,2,44321,4,Yes,3,Yes
+EMP-5018,Sales,Business Development Rep,7,90309,5,No,4,No
+EMP-5019,Sales,Business Development Rep,13,119732,3,Yes,1,Yes
+EMP-5020,Human Resources,HR Business Partner,10,107872,2,Yes,5,No
+EMP-5021,Sales,Sales Executive,3,51324,5,No,1,Yes
+EMP-5022,Finance,Accountant,6,77412,4,No,3,No
+EMP-5023,Engineering,Software Engineer,2,53341,3,No,2,No
+EMP-5024,Human Resources,HR Generalist,8,89400,5,No,3,No
+EMP-5025,Finance,Accountant,9,100664,4,Yes,2,No
+EMP-5026,Marketing,SEO Specialist,1,52278,5,No,4,No
+EMP-5027,Marketing,Content Strategist,4,68602,2,Yes,1,No
+EMP-5028,Human Resources,Recruitment Specialist,6,73286,3,No,3,No
+EMP-5029,Marketing,Content Strategist,8,82593,4,No,5,No
+EMP-5030,Sales,Business Development Rep,11,112821,3,No,1,No
+EMP-5031,Human Resources,Recruitment Specialist,1,45264,3,Yes,5,No
+EMP-5032,Engineering,Tech Lead,11,98451,3,No,4,No
+EMP-5033,Human Resources,HR Generalist,8,87678,2,No,2,Yes
+EMP-5034,Sales,Sales Executive,7,79577,4,Yes,2,Yes
+EMP-5035,Human Resources,Recruitment Specialist,9,91873,2,No,3,No
+EMP-5036,Marketing,Content Strategist,4,67861,3,No,3,No
+EMP-5037,Marketing,Product Marketer,13,110059,4,No,3,No
+EMP-5038,Engineering,DevOps Specialist,10,98392,5,No,5,No
+EMP-5039,Finance,Accountant,7,86170,4,No,5,No
+EMP-5040,Sales,Business Development Rep,8,96240,2,No,1,Yes
+EMP-5041,Sales,Business Development Rep,8,93836,4,No,2,No
+EMP-5042,Marketing,Product Marketer,2,47827,5,Yes,3,No
+EMP-5043,Human Resources,HR Business Partner,9,85954,4,Yes,5,Yes
+EMP-5044,Engineering,DevOps Specialist,15,127243,4,Yes,2,Yes
+EMP-5045,Finance,Accountant,5,71067,3,Yes,2,Yes
+EMP-5046,Engineering,QA Engineer,10,91277,5,Yes,5,Yes
+EMP-5047,Human Resources,HR Business Partner,2,51051,5,No,5,No
+EMP-5048,Finance,Risk Officer,10,108880,3,No,5,No
+EMP-5049,Marketing,SEO Specialist,8,80568,4,Yes,5,No
+EMP-5050,Engineering,DevOps Specialist,13,120651,4,Yes,2,No
+EMP-5051,Finance,Accountant,10,94494,4,No,4,No
+EMP-5052,Finance,Accountant,12,106346,5,No,3,Yes
+EMP-5053,Engineering,Tech Lead,9,84790,4,Yes,5,No
+EMP-5054,Engineering,DevOps Specialist,6,85146,3,No,3,No
+EMP-5055,Finance,Accountant,12,102406,4,Yes,2,No
+EMP-5056,Engineering,Software Engineer,15,124285,3,No,4,No
+EMP-5057,Sales,Account Manager,7,75036,5,No,2,Yes
+EMP-5058,Marketing,SEO Specialist,9,99878,4,Yes,2,Yes
+EMP-5059,Human Resources,HR Business Partner,14,115402,5,No,5,No
+EMP-5060,Human Resources,HR Business Partner,13,124074,5,No,5,No
+EMP-5061,Sales,Sales Executive,2,60906,3,Yes,4,No
+EMP-5062,Marketing,Product Marketer,5,66087,3,No,1,No
+EMP-5063,Sales,Sales Executive,2,51657,3,No,4,No
+EMP-5064,Sales,Business Development Rep,3,63658,3,Yes,5,No

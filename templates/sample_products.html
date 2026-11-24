@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+
+{% block title %}ShopScope - Sample Products Catalog (Academic Evaluation){% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 1280px; margin: 0 auto; padding: 1.5rem 1rem;">
+
+  <!-- Dedicated Academic & Demo Catalog Alert Banner -->
+  <div style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 1px solid #cbd5e1; border-left: 5px solid #6366f1; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <div style="width: 48px; height: 48px; border-radius: 10px; background: rgba(99, 102, 241, 0.12); color: #4f46e5; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">
+        <i class="fa-solid fa-flask-vial"></i>
+      </div>
+      <div>
+        <h2 style="font-size: 1.15rem; font-weight: 700; color: #0f172a; margin-bottom: 0.25rem;">
+          Sample &amp; Demonstration Product Catalog
+        </h2>
+        <p style="font-size: 0.85rem; color: #64748b; margin: 0; line-height: 1.4;">
+          <strong>Academic Evaluation &amp; Demonstration Data:</strong> This section contains the baseline academic dataset used for relational DBMS trigger evaluation (<code>trg_after_product_price_update</code>), simulated checkout, and order history testing. These items are strictly segregated from live multi-store retailer feeds.
+        </p>
+      </div>
+    </div>
+    <div>
+      <a href="{{ url_for('products.product_explorer') }}" class="btn btn-primary btn-sm" style="background: #4f46e5; border-color: #4338ca; font-weight: 600; padding: 0.55rem 1.1rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-store"></i> Open Multi-Store Explorer <i class="fa-solid fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+
+  <div class="explorer-layout">
+    
+    <!-- Filter Sidebar -->
+    <aside class="filter-sidebar">
+      <div class="filter-header">
+        <span class="filter-title"><i class="fa-solid fa-sliders"></i> Filters</span>
+        <button type="button" class="clear-btn" id="clearFiltersBtn">Reset All</button>
+      </div>
+
+      <!-- Keyword Search -->
+      <div class="filter-group">
+        <label for="searchInput" class="group-label">Search Catalog</label>
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search sample title..."
+            value="{{ filters.q }}"
+            autocomplete="off"
+          >
+        </div>
+      </div>
+
+      <!-- Category Filter -->
+      <div class="filter-group">
+        <label class="group-label">Categories</label>
+        <div class="category-filter-list" id="categoryFilterList">
+          <div
+            class="category-option {% if filters.category == 'all' or not filters.category %}active{% endif %}"
+            data-category="all"
+          >
+            <span>All Categories</span>
+            <span class="cat-count">{{ total_found }}</span>
+          </div>
+
+          {% for cat in categories %}
+          <div
+            class="category-option {% if filters.category == cat.slug or filters.category == cat.category_id|string %}active{% endif %}"
+            data-category="{{ cat.slug }}"
+            data-id="{{ cat.category_id }}"
+          >
+            <span style="text-transform: capitalize;">{{ cat.name }}</span>
+            <span class="cat-count">{{ cat.product_count }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Price Range Filter -->
+      <div class="filter-group">
+        <label class="group-label">Price Range</label>
+        <div class="price-inputs">
+          <div class="price-field">
+            <span class="price-currency">₹</span>
+            <input
+              type="number"
+              id="minPriceInput"
+              class="price-input"
+              placeholder="Min"
+              min="0"
+              step="100"
+              value="{{ filters.min_price }}"
+            >
+          </div>
+          <span class="price-separator">to</span>
+          <div class="price-field">
+            <span class="price-currency">₹</span>
+            <input
+              type="number"
+              id="maxPriceInput"
+              class="price-input"
+              placeholder="Max"
+              min="0"
+              step="500"
+              value="{{ filters.max_price }}"
+            >
+          </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+          <span>₹0</span>
+          <span>Max: {{ catalog_max_price|currency }}</span>
+        </div>
+      </div>
+
+      <!-- Rating Filter -->
+      <div class="filter-group">
+        <label class="group-label">Customer Rating</label>
+        <div class="rating-options" id="ratingFilterOptions">
+          <button
+            type="button"
+            class="rating-btn {% if not filters.min_rating %}active{% endif %}"
+            data-rating=""
+          >
+            <i class="fa-solid fa-circle-check"></i> Any Rating
+          </button>
+          <button
+            type="button"
+            class="rating-btn {% if filters.min_rating == '4' %}active{% endif %}"
+            data-rating="4"
+          >
+            <span class="stars">★★★★☆</span> 4.0 &amp; up
+          </button>
+          <button
+            type="button"
+            class="rating-btn {% if filters.min_rating == '3' %}active{% endif %}"
+            data-rating="3"
+          >
+            <span class="stars">★★★☆☆</span> 3.0 &amp; up
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Explorer Main Content -->
+    <section class="explorer-main">
+      <!-- Toolbar -->
+      <div class="explorer-toolbar">
+        <div class="results-count" id="resultsCount">
+          Showing <strong>{{ total_found }}</strong> sample items
+        </div>
+
+        <div class="sort-container">
+          <label for="sortSelect" class="sort-label"><i class="fa-solid fa-arrow-down-short-wide"></i> Sort by:</label>
+          <select id="sortSelect" class="sort-select">
+            <option value="featured" {% if filters.sort == 'featured' %}selected{% endif %}>Featured</option>
+            <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+            <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+            <option value="rating_desc" {% if filters.sort == 'rating_desc' %}selected{% endif %}>Highest Rated</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Product Cards Grid -->
+      <div class="product-grid" id="productGrid">
+        {% if products %}
+          {% for p in products %}
+          <div class="product-card" 
+               data-id="{{ p.product_id }}"
+               data-category-slug="{{ p.category_slug }}"
+               data-category-name="{{ p.category_name }}"
+               data-title="{{ p.title }}">
+            <div class="card-img-wrap">
+              <div style="position: absolute; top: 8px; left: 8px; z-index: 2;">
+                <span class="badge badge-primary card-cat-badge" style="text-transform: capitalize;">
+                  {{ p.category_name }}
+                </span>
+              </div>
+
+              <div style="position: absolute; top: 8px; right: 8px; z-index: 2;">
+                <span class="badge" style="background: rgba(100, 116, 139, 0.9); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;" title="Sample academic evaluation data">
+                  <i class="fa-solid fa-flask"></i> Sample Item
+                </span>
+              </div>
+
+              <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; text-decoration: none;">
+                <img src="{{ p.image_url or p.fallback_image or '/static/images/placeholder.svg' }}" 
+                     alt="{{ p.title }}" 
+                     class="card-img" 
+                     loading="lazy"
+                     onerror="window.handleImageError(this, '{{ p.category_slug or p.category_name or '' }}')">
+              </a>
+            </div>
+
+            <div class="card-body">
+              <h3 class="card-title" title="{{ p.title }}">
+                <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="color: inherit; text-decoration: none;">
+                  {{ p.title }}
+                </a>
+              </h3>
+              
+              <div class="card-rating">
+                <span class="stars">
+                  {% for _ in range(p.rating_rate|int) %}★{% endfor %}{% if (p.rating_rate % 1) >= 0.5 %}½{% endif %}
+                </span>
+                <span class="rating-number">{{ p.rating_rate|round_rating }}</span>
+                <span class="rating-count">({{ p.rating_count }})</span>
+              </div>
+
+              <div class="card-footer">
+                <div class="price-tag">
+                  <span class="price-label">Price (INR)</span>
+                  <span class="price-val">{{ p.current_price|currency }}</span>
+                </div>
+                <span class="stock-pill stock-in">
+                  {{ p.stock_quantity }} in stock
+                </span>
+              </div>
+
+              <div class="card-actions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.75rem;">
+                <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" class="btn btn-secondary btn-sm" style="padding: 0.35rem 0.6rem;">
+                  <i class="fa-solid fa-eye"></i> Details
+                </a>
+                <button type="button" class="btn btn-outline btn-sm compare-toggle-btn" 
+                        data-id="{{ p.product_id }}" 
+                        data-title="{{ p.title }}"
+                        data-category="{{ p.category_slug }}"
+                        style="padding: 0.35rem 0.6rem;">
+                  <i class="fa-solid fa-code-compare"></i> Compare
+                </button>
+              </div>
+
+              <!-- Price Revision Simulation button for DBMS trigger testing -->
+              <div style="margin-top: 0.5rem; text-align: center;">
+                <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}#price-history" style="font-size: 0.72rem; color: #6366f1; text-decoration: none; font-weight: 500;">
+                  <i class="fa-solid fa-bolt"></i> Test Trigger Price History &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-box-open"></i></div>
+            <h3 class="empty-title">No sample products found</h3>
+            <p class="empty-desc">No sample items match your filters.</p>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('clearFiltersBtn').click()">
+              Clear Filters
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- Floating Comparison Drawer -->
+<div id="compareDock" style="position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(130%); background: #0f172a; color: #ffffff; padding: 0.9rem 1.5rem; border-radius: var(--radius-full); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4); z-index: 1000; display: flex; align-items: center; gap: 1.25rem; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid #334155; max-width: 95vw;">
+  <div style="display: flex; align-items: center; gap: 0.6rem;">
+    <i class="fa-solid fa-code-compare" style="color: #818cf8; font-size: 1.1rem;"></i>
+    <span style="font-weight: 700; font-size: 0.9rem;">Compare:</span>
+    <span id="dockCountBadge" class="badge badge-primary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">0/4</span>
+  </div>
+
+  <div id="dockItemsContainer" style="display: flex; gap: 0.5rem; overflow-x: auto; max-width: 420px; white-space: nowrap;"></div>
+
+  <div style="display: flex; gap: 0.5rem; align-items: center;">
+    <a href="#" id="dockCompareNowBtn" class="btn btn-primary btn-sm" style="background: #4f46e5; padding: 0.45rem 1rem; border-radius: var(--radius-full);">
+      Compare Now <i class="fa-solid fa-arrow-right"></i>
+    </a>
+    <button type="button" id="dockClearBtn" title="Clear selection" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.4rem; font-size: 0.85rem;">
+      <i class="fa-solid fa-trash"></i>
+    </button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/products.js') }}"></script>
+{% endblock %}

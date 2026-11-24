@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}Analysis Run History - ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 3rem 1.5rem 5rem;">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 2.5rem;">
+    <div>
+      <span class="badge badge-primary" style="margin-bottom: 0.5rem; font-size: 0.8rem;">
+        <i class="fa-solid fa-clock-rotate-left"></i> Audit Log
+      </span>
+      <h1 style="font-size: 2.2rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.25rem;">
+        Dataset Analysis History
+      </h1>
+      <p style="color: var(--text-muted); font-size: 0.95rem;">
+        Recorded audit log of uploaded datasets, schema classifications, and generated reports.
+      </p>
+    </div>
+
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="/csv-analytics/" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-cloud-arrow-up"></i> Upload New Dataset
+      </a>
+      {% if session.get('active_csv') %}
+      <a href="/csv-analytics/analyze" class="btn btn-secondary btn-sm">
+        <i class="fa-solid fa-chart-pie"></i> Return to Studio
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    {% if history_records and history_records|length > 0 %}
+    <div class="data-preview-table-container">
+      <table class="data-preview-table">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Dataset Name</th>
+            <th>Domain</th>
+            <th>Dimensions</th>
+            <th>File Size</th>
+            <th>Analysis Types</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in history_records %}
+          <tr>
+            <td style="white-space: nowrap; font-size: 0.85rem; color: var(--text-muted);">
+              {{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '-' }}
+            </td>
+            <td style="font-weight: 700; color: var(--text-main);">
+              <i class="fa-solid fa-file-csv" style="color: var(--primary); margin-right: 0.4rem;"></i>
+              {{ r.filename }}
+            </td>
+            <td>
+              <span class="badge badge-primary" style="font-size: 0.75rem;">
+                {{ r.dataset_type }}
+              </span>
+            </td>
+            <td style="font-size: 0.85rem;">
+              {{ "{:,}".format(r.row_count) }} rows &bull; {{ r.column_count }} cols
+            </td>
+            <td style="font-size: 0.85rem; color: var(--text-muted);">
+              {{ "{:,.1f} KB".format(r.file_size_bytes / 1024) if r.file_size_bytes > 0 else '-' }}
+            </td>
+            <td style="font-size: 0.8rem; color: var(--text-muted);">
+              {{ r.selected_analyses or 'Descriptive, Insights, Charts' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 4rem 2rem;">
+      <div style="font-size: 2.5rem; color: var(--text-muted); margin-bottom: 1rem;">
+        <i class="fa-solid fa-inbox"></i>
+      </div>
+      <h3 style="font-size: 1.3rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.5rem;">
+        No Analysis History Yet
+      </h3>
+      <p style="color: var(--text-muted); max-width: 500px; margin: 0 auto 1.5rem;">
+        Upload a dataset or analyze one of our sample datasets to generate your first audit record.
+      </p>
+      <a href="/csv-analytics/" class="btn btn-primary">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> Start Your First Analysis
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

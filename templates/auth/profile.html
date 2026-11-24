@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 2.5rem 1.5rem 5rem; max-width: 800px;">
+  
+  <div class="section-header" style="margin-bottom: 2rem;">
+    <div>
+      <span class="badge badge-primary" style="margin-bottom: 0.5rem;"><i class="fa-solid fa-id-card"></i> Customer Account</span>
+      <h1 class="section-title">My Account Profile</h1>
+      <p class="section-desc">Managed in MySQL <code>customers</code> table with encrypted credentials</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline btn-sm">
+        <i class="fa-solid fa-box-archive"></i> View Order History
+      </a>
+      <a href="{{ url_for('auth.logout') }}" class="btn btn-secondary btn-sm">
+        <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+      </a>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+    <!-- Profile Info Card -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 1.5rem; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+        Personal Information
+      </h2>
+
+      <div style="display: flex; flex-direction: column; gap: 1rem; font-size: 0.95rem;">
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.6rem;">
+          <strong style="color: var(--text-muted);">Full Name:</strong>
+          <span style="font-weight: 600; color: var(--text-main);">{{ customer.full_name }}</span>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.6rem;">
+          <strong style="color: var(--text-muted);">Email Address:</strong>
+          <span style="font-weight: 600; color: var(--text-main);">{{ customer.email }}</span>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.6rem;">
+          <strong style="color: var(--text-muted);">Phone Number:</strong>
+          <span>{{ customer.phone or 'Not provided' }}</span>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.6rem;">
+          <strong style="color: var(--text-muted);">Account Role:</strong>
+          <span class="badge {% if customer.role == 'admin' %}badge-warning{% else %}badge-primary{% endif %}" style="text-transform: uppercase;">
+            {{ customer.role }}
+          </span>
+        </div>
+
+        <div style="border-bottom: 1px solid #f1f5f9; padding-bottom: 0.6rem;">
+          <strong style="display: block; color: var(--text-muted); margin-bottom: 0.25rem;">Default Shipping Address:</strong>
+          <p style="color: var(--text-main); font-size: 0.9rem; line-height: 1.5;">
+            {{ customer.address or 'No address saved yet' }}
+          </p>
+        </div>
+
+        <div style="display: flex; justify-content: space-between;">
+          <strong style="color: var(--text-muted);">Registered On:</strong>
+          <span style="font-size: 0.85rem; color: var(--text-muted);">{{ customer.created_at }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Stats Card -->
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+      <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); text-align: center;">
+        <div style="width: 44px; height: 44px; border-radius: 50%; background: #eff6ff; color: var(--primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem; font-size: 1.2rem;">
+          <i class="fa-solid fa-receipt"></i>
+        </div>
+        <div style="font-size: 1.75rem; font-weight: 800; color: var(--text-main);">{{ stats.total_orders }}</div>
+        <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Simulated Orders Placed</div>
+      </div>
+
+      <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); text-align: center;">
+        <div style="width: 44px; height: 44px; border-radius: 50%; background: #ecfdf5; color: #16a34a; display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem; font-size: 1.2rem;">
+          <i class="fa-solid fa-wallet"></i>
+        </div>
+        <div style="font-size: 1.75rem; font-weight: 800; color: #15803d;">{{ stats.total_spent|currency }}</div>
+        <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Total Simulated Spend</div>
+      </div>
+
+      <a href="{{ url_for('products.product_explorer') }}" class="btn btn-primary" style="width: 100%; text-align: center;">
+        <i class="fa-solid fa-compass"></i> Browse Catalog
+      </a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

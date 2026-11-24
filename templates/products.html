@@ -1,0 +1,557 @@
+{% extends 'base.html' %}
+
+{% block title %}ShopScope - Dynamic Multi-Retailer Product Explorer{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width: 1320px; margin: 0 auto; padding: 1.5rem 1rem;">
+
+  <!-- Hero & Retailer Connection Status Bar -->
+  <div style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); color: #ffffff; border-radius: 16px; padding: 1.5rem 2rem; margin-bottom: 1.75rem; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.25);">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(165, 180, 252, 0.3); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; color: #c7d2fe; margin-bottom: 0.5rem;">
+          <i class="fa-solid fa-satellite-dish"></i> Real-Time Multi-Retailer Price Engine
+        </div>
+        <h1 style="font-size: 1.65rem; font-weight: 800; margin: 0 0 0.35rem 0; letter-spacing: -0.5px; color: #ffffff;">
+          Multi-Store Product Explorer
+        </h1>
+        <p style="font-size: 0.88rem; color: #cbd5e1; margin: 0; max-width: 650px;">
+          Search across connected retailer APIs and authorized feeds. Compare genuine prices in Indian Rupees (₹), track price drops, and navigate directly to official store listings.
+        </p>
+      </div>
+
+      <!-- Quick Retailer Status Badges -->
+      <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
+        {% for c in connector_statuses %}
+        <div style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.75rem; display: flex; align-items: center; gap: 0.5rem;" title="{{ c.message }}">
+          <span style="font-weight: 600; color: #f1f5f9;">{{ c.name }}</span>
+          {% if c.status == 'connected' %}
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
+            <span style="color: #34d399; font-size: 0.7rem; font-weight: 600;">Connected</span>
+          {% elif c.status == 'awaiting_approval' %}
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; display: inline-block;"></span>
+            <span style="color: #7dd3fc; font-size: 0.7rem; font-weight: 600;">Awaiting Approval</span>
+          {% elif c.status in ('configuration_required', 'awaiting_credentials') %}
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; display: inline-block;"></span>
+            <span style="color: #fbbf24; font-size: 0.7rem; font-weight: 600;">Configuration Required</span>
+          {% else %}
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; display: inline-block;"></span>
+            <span style="color: #cbd5e1; font-size: 0.7rem; font-weight: 600;">Not Connected</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Academic Sample Data Notice & Link Banner -->
+  <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 0.75rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; color: #475569;">
+      <i class="fa-solid fa-flask" style="color: #6366f1; font-size: 1.1rem;"></i>
+      <span>
+        Looking for DBMS academic evaluation data? The 30 baseline products are preserved in the 
+        <a href="{{ url_for('products.sample_products_page') }}" style="color: #4f46e5; font-weight: 700; text-decoration: underline;">
+          Sample Products Catalog ({{ sample_count }}) &rarr;
+        </a>
+      </span>
+    </div>
+    <div style="font-size: 0.75rem; font-weight: 600; color: #059669; display: flex; align-items: center; gap: 0.35rem;">
+      <i class="fa-solid fa-circle-check"></i> Showing Verified Multi-Store Results
+    </div>
+  </div>
+
+  <!-- Awaiting API Credentials / Partner Feeds Alert -->
+  {% set awaiting_list = [] %}
+  {% for c in connector_statuses %}
+    {% if c.status in ('configuration_required', 'awaiting_credentials', 'awaiting_approval') %}
+      {% set _ = awaiting_list.append(c.name) %}
+    {% endif %}
+  {% endfor %}
+  {% if awaiting_list %}
+  <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #3b82f6; border-radius: 8px; padding: 0.75rem 1.25rem; margin-bottom: 1.5rem; font-size: 0.82rem; color: #1e40af; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+    <div style="display: flex; gap: 0.6rem; align-items: center;">
+      <i class="fa-solid fa-circle-info" style="font-size: 1.1rem; color: #2563eb;"></i>
+      <div>
+        <strong>Official Retailer Status:</strong> {{ awaiting_list|join(', ') }} connectors are operating in verified catalog feed mode. Live API direct querying activates upon server credential configuration or partner approval.
+      </div>
+    </div>
+    <a href="{{ url_for('retailer.data_sources_page') }}" class="btn btn-outline btn-sm" style="background: white; border-color: #93c5fd; color: #1d4ed8; font-size: 0.75rem; font-weight: 600; padding: 0.3rem 0.7rem; border-radius: 6px;">
+      <i class="fa-solid fa-server"></i> Data Sources Hub &rarr;
+    </a>
+  </div>
+  {% endif %}
+
+  <div class="explorer-layout">
+    
+    <!-- Filter Sidebar -->
+    <aside class="filter-sidebar">
+      <div class="filter-header">
+        <span class="filter-title"><i class="fa-solid fa-sliders"></i> Filters</span>
+        <button type="button" class="clear-btn" id="clearFiltersBtn">Reset All</button>
+      </div>
+
+      <!-- Keyword Search -->
+      <div class="filter-group">
+        <label for="searchInput" class="group-label">Search Catalog</label>
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search iPhone, MacBook, Sony..."
+            value="{{ filters.q }}"
+            autocomplete="off"
+          >
+        </div>
+      </div>
+
+      <!-- Retailer / Store Filter -->
+      {% if retailers %}
+      <div class="filter-group">
+        <label class="group-label"><i class="fa-solid fa-store"></i> Retailer Availability</label>
+        <div class="retailer-filter-list" style="display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.85rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="radio" name="retailer_filter" value="all" {% if filters.retailer == 'all' or not filters.retailer %}checked{% endif %}>
+            <span>All Stores</span>
+          </label>
+          {% for r in retailers %}
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="radio" name="retailer_filter" value="{{ r.retailer_code }}" {% if filters.retailer == r.retailer_code %}checked{% endif %}>
+            <span>{{ r.name }}</span>
+            {% if r.status in ('active', 'demo_sample') %}
+              <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-size: 0.65rem; margin-left: auto;">Live</span>
+            {% else %}
+              <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; font-size: 0.65rem; margin-left: auto;">Standby</span>
+            {% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Category Filter -->
+      <div class="filter-group">
+        <label class="group-label">Categories</label>
+        <div class="category-filter-list" id="categoryFilterList">
+          <div
+            class="category-option {% if filters.category == 'all' or not filters.category %}active{% endif %}"
+            data-category="all"
+          >
+            <span>All Categories</span>
+            <span class="cat-count">{{ total_found }}</span>
+          </div>
+
+          {% for cat in categories %}
+          <div
+            class="category-option {% if filters.category == cat.slug or filters.category == cat.category_id|string %}active{% endif %}"
+            data-category="{{ cat.slug }}"
+            data-id="{{ cat.category_id }}"
+          >
+            <span style="text-transform: capitalize;">{{ cat.name }}</span>
+            <span class="cat-count">{{ cat.product_count }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Subcategory Filter -->
+      {% if subcategories %}
+      <div class="filter-group" id="subcategoryGroup">
+        <label class="group-label">Subcategory</label>
+        <select id="subcategorySelect" class="form-control" style="font-size: 0.85rem; padding: 0.4rem 0.6rem;">
+          <option value="all" {% if filters.subcategory == 'all' or not filters.subcategory %}selected{% endif %}>All Subcategories</option>
+          {% for sub in subcategories %}
+          <option 
+            value="{{ sub.slug }}" 
+            data-cat-slug="{{ sub.category_slug }}"
+            {% if filters.subcategory == sub.slug %}selected{% endif %}
+          >
+            {{ sub.name }} ({{ sub.product_count }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <!-- Brand Filter -->
+      {% if brands %}
+      <div class="filter-group">
+        <label class="group-label">Brand</label>
+        <div class="brand-filter-list" style="max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="radio" name="brand_filter" value="all" {% if filters.brand == 'all' or not filters.brand %}checked{% endif %}>
+            <span>All Brands</span>
+          </label>
+          {% for b in brands %}
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+            <input type="radio" name="brand_filter" value="{{ b.brand }}" {% if filters.brand == b.brand %}checked{% endif %}>
+            <span>{{ b.brand }}</span>
+            <span class="cat-count" style="margin-left: auto; font-size: 0.75rem;">{{ b.brand_count }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Price Range Filter -->
+      <div class="filter-group">
+        <label class="group-label">Price Range</label>
+        <div class="price-inputs">
+          <div class="price-field">
+            <span class="price-currency">₹</span>
+            <input
+              type="number"
+              id="minPriceInput"
+              class="price-input"
+              placeholder="Min"
+              min="0"
+              step="1000"
+              value="{{ filters.min_price }}"
+            >
+          </div>
+          <span class="price-separator">to</span>
+          <div class="price-field">
+            <span class="price-currency">₹</span>
+            <input
+              type="number"
+              id="maxPriceInput"
+              class="price-input"
+              placeholder="Max"
+              min="0"
+              step="5000"
+              value="{{ filters.max_price }}"
+            >
+          </div>
+        </div>
+        <input
+          type="range"
+          id="priceSlider"
+          class="price-range-slider"
+          min="0"
+          max="{{ (catalog_max_price * exchange_rate_info.rate)|round(0, 'ceil')|int if catalog_max_price else 250000 }}"
+          step="2500"
+          value="{{ filters.max_price if filters.max_price else ((catalog_max_price * exchange_rate_info.rate)|round(0, 'ceil')|int if catalog_max_price else 250000) }}"
+        >
+        <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+          <span>₹0</span>
+          <span id="sliderValueDisplay">Max: {{ catalog_max_price|currency }}</span>
+        </div>
+      </div>
+
+      <!-- Rating Filter -->
+      <div class="filter-group">
+        <label class="group-label">Customer Rating</label>
+        <div class="rating-options" id="ratingFilterOptions">
+          <button
+            type="button"
+            class="rating-btn {% if not filters.min_rating %}active{% endif %}"
+            data-rating=""
+          >
+            <i class="fa-solid fa-circle-check"></i> Any Rating
+          </button>
+          <button
+            type="button"
+            class="rating-btn {% if filters.min_rating == '4.5' %}active{% endif %}"
+            data-rating="4.5"
+          >
+            <span class="stars">★★★★★</span> 4.5 &amp; up
+          </button>
+          <button
+            type="button"
+            class="rating-btn {% if filters.min_rating == '4' %}active{% endif %}"
+            data-rating="4"
+          >
+            <span class="stars">★★★★☆</span> 4.0 &amp; up
+          </button>
+          <button
+            type="button"
+            class="rating-btn {% if filters.min_rating == '3' %}active{% endif %}"
+            data-rating="3"
+          >
+            <span class="stars">★★★☆☆</span> 3.0 &amp; up
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Explorer Main Content -->
+    <section class="explorer-main">
+      <!-- Toolbar -->
+      <div class="explorer-toolbar">
+        <div class="results-count" id="resultsCount">
+          Showing <strong>{{ total_found }}</strong> verified multi-retailer products
+        </div>
+
+        <div class="sort-container">
+          <label for="sortSelect" class="sort-label"><i class="fa-solid fa-arrow-down-short-wide"></i> Sort by:</label>
+          <select id="sortSelect" class="sort-select">
+            <option value="featured" {% if filters.sort == 'featured' %}selected{% endif %}>Featured</option>
+            <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+            <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+            <option value="rating_desc" {% if filters.sort == 'rating_desc' %}selected{% endif %}>Highest Rated</option>
+            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest Ingested</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Active Filter Tags Bar -->
+      <div id="activeTagsContainer" style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;"></div>
+
+      <!-- Retailer Breakdown & Status Summary Bar -->
+      <div id="retailerSummaryBar" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+          <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #475569; flex-wrap: wrap;">
+            <i class="fa-solid fa-store" style="color: #6366f1;"></i>
+            <span style="font-weight: 700; color: #1e293b;">Stores Searched:</span>
+            <div id="retailerBreakdownChips" style="display: inline-flex; gap: 0.4rem; flex-wrap: wrap;">
+              {% if retailer_counts_raw %}
+                {% for rc in retailer_counts_raw %}
+                <span class="retailer-summary-chip" data-retailer="{{ rc.retailer_code }}" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 16px; padding: 0.2rem 0.65rem; font-size: 0.75rem; font-weight: 600; color: #334155; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer;" title="Filter by {{ rc.name }}">
+                  <span>{{ rc.name }}:</span>
+                  <strong style="color: #4f46e5;">{{ rc.cnt }}</strong>
+                </span>
+                {% endfor %}
+              {% else %}
+                <span style="font-size: 0.78rem; color: #64748b;">All authorized stores</span>
+              {% endif %}
+            </div>
+          </div>
+          <div id="queryDiagnosticsBadges" style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem;">
+            <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #059669; font-weight: 600; padding: 0.25rem 0.55rem; border-radius: 4px;">
+              <i class="fa-solid fa-shield-halved"></i> Authorized Feeds
+            </span>
+            <span class="badge" id="cacheStatusBadge" style="background: rgba(99, 102, 241, 0.12); color: #4338ca; font-weight: 600; padding: 0.25rem 0.55rem; border-radius: 4px;">
+              <i class="fa-solid fa-bolt"></i> Live Aggregation
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Search Loading Indicator -->
+      <div id="searchLoadingIndicator" style="display: none; text-align: center; padding: 1.5rem 0;">
+        <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 1.5rem; color: #4f46e5;"></i>
+        <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.5rem; font-weight: 600;">Searching across connected retailers...</div>
+      </div>
+
+      <!-- Product Cards Grid -->
+      <div class="product-grid" id="productGrid">
+        {% if products %}
+          {% for p in products %}
+          <div class="product-card" 
+               data-id="{{ p.product_id }}"
+               data-category-slug="{{ p.category_slug }}"
+               data-category-name="{{ p.category_name }}"
+               data-subcategory-slug="{{ p.subcategory_slug or '' }}"
+               data-subcategory-name="{{ p.subcategory_name or '' }}"
+               data-brand="{{ p.brand or '' }}"
+               data-title="{{ p.title }}">
+            <div class="card-img-wrap">
+              <div style="position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2;">
+                <span class="badge badge-primary card-cat-badge" style="text-transform: capitalize;">
+                  {{ p.category_name }}
+                </span>
+                {% if p.subcategory_name %}
+                <span class="badge" style="background: rgba(14, 165, 233, 0.9); color: #fff; font-size: 0.65rem; border-radius: 4px; padding: 2px 6px;">
+                  {{ p.subcategory_name }}
+                </span>
+                {% endif %}
+              </div>
+
+              <div style="position: absolute; top: 8px; right: 8px; z-index: 2;">
+                <span class="badge" style="background: rgba(16, 185, 129, 0.9); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;" title="Verified live retailer product">
+                  <i class="fa-solid fa-circle-check"></i> Verified Store
+                </span>
+              </div>
+
+              <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; text-decoration: none;">
+                <img src="{{ p.image_url or p.fallback_image or '/static/images/placeholder.svg' }}" 
+                     alt="{{ p.title }}" 
+                     class="card-img" 
+                     loading="lazy"
+                     onerror="window.handleImageError(this, '{{ p.subcategory_slug or p.category_slug or '' }}')">
+              </a>
+            </div>
+
+            <div class="card-body">
+              {% if p.brand %}
+              <div class="card-brand" style="font-size: 0.72rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.2rem;">
+                {{ p.brand }}{% if p.model_number %} • {{ p.model_number }}{% endif %}
+              </div>
+              {% endif %}
+
+              <h3 class="card-title" title="{{ p.title }}">
+                <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="color: inherit; text-decoration: none;">
+                  {{ p.title }}
+                </a>
+              </h3>
+              
+              <div class="card-rating">
+                <span class="stars">
+                  {% for _ in range(p.rating_rate|int) %}★{% endfor %}{% if (p.rating_rate % 1) >= 0.5 %}½{% endif %}
+                </span>
+                <span class="rating-number">{{ p.rating_rate|round_rating }}</span>
+                <span class="rating-count">({{ p.rating_count }})</span>
+              </div>
+
+              <!-- Lowest Cross-Store Deal Banner -->
+              {% if p.best_deal %}
+              <div class="best-deal-pill" style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.75rem; padding: 0.35rem 0.55rem; border-radius: 6px; margin: 0.4rem 0; display: flex; justify-content: space-between; align-items: center;">
+                <span>
+                  <i class="fa-solid fa-tag" style="color: #16a34a;"></i> 
+                  From <strong>₹{{ '{:,.0f}'.format(p.best_deal.selling_price) }}</strong> on {{ p.best_deal.retailer_name }}
+                </span>
+                {% if p.best_deal.discount_percent and p.best_deal.discount_percent > 0 %}
+                <span class="badge" style="background: #16a34a; color: white; font-size: 0.65rem; padding: 2px 4px;">
+                  {{ p.best_deal.discount_percent }}% OFF
+                </span>
+                {% endif %}
+              </div>
+              {% endif %}
+
+              <div class="card-footer">
+                <div class="price-tag">
+                  <span class="price-label">Price (INR)</span>
+                  <span class="price-val">{% if p.best_deal %}₹{{ '{:,.2f}'.format(p.best_deal.selling_price) }}{% else %}{{ p.current_price|currency }}{% endif %}</span>
+                </div>
+                <span class="stock-pill stock-in">
+                  In Stock
+                </span>
+              </div>
+
+              <!-- Direct Store Link and Action Buttons -->
+              <div class="card-actions" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.75rem;">
+                <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" class="btn btn-secondary btn-sm" style="padding: 0.35rem 0.6rem; font-size: 0.78rem;">
+                  <i class="fa-solid fa-eye"></i> Details &amp; Stores
+                </a>
+                <button type="button" class="btn btn-outline btn-sm compare-toggle-btn" 
+                        data-id="{{ p.product_id }}" 
+                        data-title="{{ p.title }}"
+                        data-category="{{ p.category_slug }}"
+                        data-subcategory="{{ p.subcategory_slug or '' }}"
+                        data-brand="{{ p.brand or '' }}"
+                        style="padding: 0.35rem 0.6rem; font-size: 0.78rem;">
+                  <i class="fa-solid fa-code-compare"></i> Compare
+                </button>
+              </div>
+
+              <!-- Store Visit & Alert Actions -->
+              <div style="display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; margin-top: 0.4rem;">
+                {% set store_link = p.product_url or (p.best_deal.product_url if p.best_deal else None) %}
+                {% set link_st = p.link_status or (p.best_deal.link_status if p.best_deal else None) %}
+                {% set link_tip = p.link_tooltip or (p.best_deal.link_tooltip if p.best_deal else None) %}
+                {% if link_st == 'variant_mismatch' %}
+                <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.75rem; padding: 0.38rem 0.6rem; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="{{ link_tip or 'Product Variant Mismatch' }}">
+                  <i class="fa-solid fa-triangle-exclamation"></i> Variant mismatch
+                </button>
+                {% elif store_link and store_link|is_valid_url and link_st in ('verified_exact', 'verified') %}
+                <a href="{{ store_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit official store listing on {{ p.best_deal.retailer_name if p.best_deal else 'partner store' }}">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Store
+                </a>
+                {% else %}
+                <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #f1f5f9; color: #94a3b8; border: 1px solid #cbd5e1; font-size: 0.75rem; padding: 0.38rem 0.6rem; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="{{ link_tip or 'Product link unavailable' }}">
+                  <i class="fa-solid fa-link-slash"></i> Product link unavailable
+                </button>
+                {% endif %}
+                <button type="button" class="btn btn-outline btn-sm price-alert-trigger-btn"
+                        data-id="{{ p.product_id }}"
+                        data-title="{{ p.title }}"
+                        data-price="{% if p.best_deal %}₹{{ '{:,.0f}'.format(p.best_deal.selling_price) }}{% else %}{{ p.current_price|currency }}{% endif %}"
+                        title="Set Price Drop Alert"
+                        style="padding: 0.38rem 0.65rem; font-size: 0.8rem; color: #d97706; border-color: #fde68a;">
+                  <i class="fa-solid fa-bell"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            <div class="empty-icon"><i class="fa-solid fa-box-open"></i></div>
+            <h3 class="empty-title">No products found</h3>
+            <p class="empty-desc">We couldn't find any products matching your selected search or filter criteria.</p>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('clearFiltersBtn').click()">
+              Clear All Filters
+            </button>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Load More / Pagination Button -->
+      <div id="loadMoreContainer" style="text-align: center; margin: 2rem 0; display: {% if total_found > 12 %}block{% else %}none{% endif %};">
+        <button type="button" id="loadMoreBtn" class="btn btn-outline" style="min-width: 200px; padding: 0.65rem 1.75rem; border-radius: 30px; font-weight: 600; border-color: #cbd5e1; color: #334155;">
+          <i class="fa-solid fa-spinner fa-spin d-none" id="loadMoreSpinner" style="margin-right: 0.4rem;"></i>
+          <span id="loadMoreText">Load More Products</span>
+        </button>
+      </div>
+
+    </section>
+
+  </div>
+</div>
+
+<!-- Floating Comparison Drawer / Dock -->
+<div id="compareDock" style="position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(130%); background: #0f172a; color: #ffffff; padding: 0.9rem 1.5rem; border-radius: var(--radius-full); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4); z-index: 1000; display: flex; align-items: center; gap: 1.25rem; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid #334155; max-width: 95vw;">
+  <div style="display: flex; align-items: center; gap: 0.6rem;">
+    <i class="fa-solid fa-code-compare" style="color: #818cf8; font-size: 1.1rem;"></i>
+    <span style="font-weight: 700; font-size: 0.9rem;">Compare:</span>
+    <span id="dockCountBadge" class="badge badge-primary" style="font-size: 0.75rem; padding: 0.2rem 0.5rem;">0/4</span>
+  </div>
+
+  <div id="dockItemsContainer" style="display: flex; gap: 0.5rem; overflow-x: auto; max-width: 420px; white-space: nowrap;"></div>
+
+  <div style="display: flex; gap: 0.5rem; align-items: center;">
+    <a href="#" id="dockCompareNowBtn" class="btn btn-primary btn-sm" style="background: #4f46e5; padding: 0.45rem 1rem; border-radius: var(--radius-full);">
+      Compare Now <i class="fa-solid fa-arrow-right"></i>
+    </a>
+    <button type="button" id="dockClearBtn" title="Clear selection" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.4rem; font-size: 0.85rem;">
+      <i class="fa-solid fa-trash"></i>
+    </button>
+  </div>
+</div>
+
+<!-- In-App Price Alert Modal -->
+<div id="priceAlertModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div style="background: #fff; width: 100%; max-width: 440px; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; animation: popIn 0.2s ease-out;">
+    <div style="background: #f8fafc; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: #0f172a;">
+        <i class="fa-solid fa-bell" style="color: #f59e0b;"></i>
+        <span>Create Price Drop Alert</span>
+      </div>
+      <button type="button" id="closeAlertModalBtn" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #94a3b8;">&times;</button>
+    </div>
+    <form id="priceAlertForm" style="padding: 1.25rem;">
+      <input type="hidden" id="alertProductId" name="product_id">
+      <div style="margin-bottom: 1rem;">
+        <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.25rem;">Product</div>
+        <div id="alertProductTitle" style="font-weight: 600; font-size: 0.95rem; color: #1e293b; line-height: 1.3;"></div>
+        <div id="alertProductCurrentPrice" style="font-size: 0.85rem; color: #059669; font-weight: 600; margin-top: 0.25rem;"></div>
+      </div>
+
+      <div style="margin-bottom: 1rem;">
+        <label for="targetPriceInput" style="display: block; font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 0.35rem;">
+          Notify me when price drops below (INR ₹):
+        </label>
+        <div style="position: relative;">
+          <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #64748b; font-weight: 600;">₹</span>
+          <input type="number" id="targetPriceInput" name="target_price" required min="1" step="50" class="form-control" style="padding-left: 26px; font-weight: 600; font-size: 1rem;" placeholder="e.g. 59999">
+        </div>
+        <small style="color: #64748b; font-size: 0.75rem; margin-top: 0.25rem; display: block;">
+          We will trigger an in-app notification when any store drops below this price.
+        </small>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem;">
+        <button type="button" id="cancelAlertModalBtn" class="btn btn-outline btn-sm">Cancel</button>
+        <button type="submit" id="saveAlertBtn" class="btn btn-primary btn-sm" style="background: #f59e0b; border-color: #d97706;">
+          <i class="fa-solid fa-bell"></i> Set Price Alert
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/products.js') }}"></script>
+{% endblock %}

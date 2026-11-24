@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}Simulated Checkout - ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 2.5rem 1.5rem 5rem; max-width: 900px;">
+
+  <div class="section-header" style="margin-bottom: 1.5rem;">
+    <div>
+      <span class="badge badge-primary" style="margin-bottom: 0.5rem;"><i class="fa-solid fa-cash-register"></i> Checkout</span>
+      <h1 class="section-title">Simulated Order Checkout</h1>
+      <p class="section-desc">Atomic MySQL transaction processing demonstration</p>
+    </div>
+    <a href="{{ url_for('cart.view_cart') }}" class="btn btn-outline btn-sm">
+      <i class="fa-solid fa-arrow-left"></i> Edit Cart
+    </a>
+  </div>
+
+  <!-- Simulated Notice Banner -->
+  <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: var(--radius-md); padding: 1rem 1.25rem; font-size: 0.875rem; color: #6b21a8; margin-bottom: 2rem;">
+    <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+      <i class="fa-solid fa-flask" style="font-size: 1.25rem; margin-top: 2px;"></i>
+      <div>
+        <strong>DBMS Transaction Safety:</strong>
+        When you submit this order, Flask initiates a MySQL transaction:
+        <code>START TRANSACTION &rarr; INSERT orders &rarr; INSERT order_items (Triggers stock deduction) &rarr; DELETE cart_items &rarr; COMMIT</code>.
+        If any query encounters an error, a complete <code>ROLLBACK</code> is executed automatically.
+      </div>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('orders.checkout') }}">
+    <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 2rem; align-items: start;">
+      
+      <!-- Shipping & Payment Form -->
+      <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+        <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 1.25rem; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 0.6rem;">
+          1. Shipping Information
+        </h2>
+
+        <div style="margin-bottom: 1rem;">
+          <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">Customer Name</label>
+          <input type="text" class="search-input" value="{{ customer.full_name }}" disabled style="background: #f1f5f9;">
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">Email Address</label>
+          <input type="text" class="search-input" value="{{ customer.email }}" disabled style="background: #f1f5f9;">
+        </div>
+
+        <div style="margin-bottom: 1.75rem;">
+          <label for="shipping_address" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
+            Shipping Address <span style="color: var(--danger);">*</span>
+          </label>
+          <textarea
+            id="shipping_address"
+            name="shipping_address"
+            class="search-input"
+            style="min-height: 80px; padding: 0.65rem 0.8rem; resize: vertical;"
+            placeholder="Enter destination delivery address..."
+            required
+          >{{ customer.address or '' }}</textarea>
+        </div>
+
+        <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 1.25rem; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 0.6rem;">
+          2. Payment Gateway &amp; Method
+        </h2>
+
+        <div style="display: flex; flex-direction: column; gap: 0.85rem; margin-bottom: 1rem;">
+          <!-- Razorpay Standard Payment -->
+          <label style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.9rem 1rem; border: 2px solid var(--primary); background: #f5f3ff; border-radius: var(--radius-md); cursor: pointer;">
+            <input type="radio" name="payment_method" value="Razorpay (UPI / Card / NetBanking)" checked style="margin-top: 3px;">
+            <div style="width: 100%;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                <span style="font-weight: 800; font-size: 0.92rem; color: var(--primary);">
+                  <i class="fa-solid fa-bolt" style="margin-right: 0.35rem;"></i> Razorpay Gateway (UPI / Cards / NetBanking)
+                </span>
+                <span class="badge badge-primary" style="font-size: 0.65rem;">Recommended</span>
+              </div>
+              <div style="font-size: 0.76rem; color: #475569; line-height: 1.4;">
+                Instant online authorization supporting Google Pay, PhonePe, Paytm, Visa, Mastercard, RuPay, and NetBanking.
+              </div>
+              <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; font-size: 0.72rem; color: #64748b;">
+                <span style="background: #ffffff; padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid #e2e8f0; font-weight: 700;">UPI</span>
+                <span style="background: #ffffff; padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid #e2e8f0; font-weight: 700;">Credit/Debit</span>
+                <span style="background: #ffffff; padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid #e2e8f0; font-weight: 700;">NetBanking</span>
+              </div>
+            </div>
+          </label>
+
+          <!-- Cash on Delivery -->
+          <label style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.85rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; background: #ffffff;">
+            <input type="radio" name="payment_method" value="Cash on Delivery (Pay on Delivery)" style="margin-top: 3px;">
+            <div>
+              <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-main); margin-bottom: 0.15rem;">
+                <i class="fa-solid fa-hand-holding-dollar" style="color: #64748b; margin-right: 0.35rem;"></i> Cash on Delivery
+              </div>
+              <div style="font-size: 0.76rem; color: var(--text-muted);">
+                Pay with cash or UPI upon package receipt at delivery location.
+              </div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Items Review & Final Total -->
+      <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+        <h2 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 1.25rem; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 0.6rem;">
+          Order Summary ({{ cart_items|length }} items)
+        </h2>
+
+        <div style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 250px; overflow-y: auto; margin-bottom: 1.25rem; padding-right: 0.25rem;">
+          {% for item in cart_items %}
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.5rem;">
+            <div style="max-width: 170px;">
+              <div style="font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                {{ item.title }}
+              </div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">
+                Qty: {{ item.quantity }} &times; {{ item.current_price|currency }}
+              </div>
+            </div>
+            <div style="font-weight: 700; color: var(--text-main);">
+              {{ item.line_total|currency }}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.9rem; margin-bottom: 1.5rem; border-top: 1px solid var(--border); padding-top: 0.75rem;">
+          <div style="display: flex; justify-content: space-between; color: var(--text-muted);">
+            <span>Subtotal:</span>
+            <span style="font-weight: 600; color: var(--text-main);">{{ grand_total|currency }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; color: var(--text-muted);">
+            <span>Shipping:</span>
+            <span style="font-weight: 600; color: #16a34a;">FREE (Demo)</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; color: var(--text-muted);">
+            <span>Taxes:</span>
+            <span style="font-weight: 600; color: var(--text-main);">₹0.00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 1.25rem; font-weight: 800; color: var(--text-main); border-top: 2px solid var(--border); padding-top: 0.75rem;">
+            <span>Total:</span>
+            <span style="color: var(--primary);">{{ grand_total|currency }}</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.85rem; font-size: 1rem;">
+          <i class="fa-solid fa-check"></i> Confirm &amp; Place Simulated Order
+        </button>
+      </div>
+
+    </div>
+  </form>
+
+</div>
+{% endblock %}

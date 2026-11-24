@@ -1,0 +1,75 @@
+Transaction_ID,Date,Account_Type,Category,Transaction_Type,Amount,Balance,Status
+TXN-88001,2024-01-06,Corporate Current,Consulting Income,Credit,53026.84,303026.84,Pending
+TXN-88002,2024-01-09,Savings,Travel,Debit,4884.03,298142.81,Completed
+TXN-88003,2024-01-13,Corporate Current,Office Rent,Debit,12546.11,285596.7,Pending
+TXN-88004,2024-01-19,Credit Account,Consulting Income,Credit,46490.49,332087.19,Completed
+TXN-88005,2024-01-22,Credit Account,Utilities,Debit,15197.99,316889.2,Completed
+TXN-88006,2024-01-27,Corporate Current,Office Rent,Debit,16977.88,299911.32,Completed
+TXN-88007,2024-01-31,Checking,Payroll Salary,Credit,68926.46,368837.78,Completed
+TXN-88008,2024-02-02,Savings,Vendor Payments,Debit,7187.57,361650.21,Completed
+TXN-88009,2024-02-06,Savings,Utilities,Debit,2852.3,358797.91,Completed
+TXN-880010,2024-02-12,Corporate Current,Consulting Income,Credit,39136.48,397934.39,Completed
+TXN-880011,2024-02-15,Savings,Office Rent,Debit,9988.02,387946.37,Completed
+TXN-880012,2024-02-20,Corporate Current,Travel,Debit,11185.47,376760.9,Completed
+TXN-880013,2024-02-23,Credit Account,Cloud Services,Debit,9375.31,367385.59,Completed
+TXN-880014,2024-02-27,Credit Account,Utilities,Debit,15170.18,352215.41,Completed
+TXN-880015,2024-03-02,Checking,Cloud Services,Debit,13837.2,338378.21,Completed
+TXN-880016,2024-03-05,Savings,Payroll Salary,Credit,82894.55,421272.76,Completed
+TXN-880017,2024-03-10,Savings,Vendor Payments,Debit,1572.29,419700.47,Completed
+TXN-880018,2024-03-14,Checking,Consulting Income,Credit,44243.92,463944.39,Completed
+TXN-880019,2024-03-19,Checking,Vendor Payments,Debit,1622.74,462321.65,Completed
+TXN-880020,2024-03-21,Checking,Consulting Income,Credit,41348.91,503670.56,Completed
+TXN-880021,2024-03-27,Corporate Current,Utilities,Debit,21186.23,482484.33,Completed
+TXN-880022,2024-03-29,Credit Account,Consulting Income,Credit,54390.42,536874.75,Completed
+TXN-880023,2024-04-03,Savings,Consulting Income,Credit,67750.38,604625.13,Completed
+TXN-880024,2024-04-06,Corporate Current,Consulting Income,Credit,63185.19,667810.32,Pending
+TXN-880025,2024-04-11,Checking,Cloud Services,Debit,608.49,667201.83,Completed
+TXN-880026,2024-04-14,Corporate Current,Consulting Income,Credit,49266.11,716467.94,Completed
+TXN-880027,2024-04-18,Credit Account,Payroll Salary,Credit,41728.45,758196.39,Completed
+TXN-880028,2024-04-22,Checking,Travel,Debit,748.62,757447.77,Completed
+TXN-880029,2024-04-26,Checking,Cloud Services,Debit,7525.49,749922.28,Completed
+TXN-880030,2024-05-02,Credit Account,Office Rent,Debit,5025.05,744897.23,Completed
+TXN-880031,2024-05-06,Savings,Payroll Salary,Credit,67586.2,812483.43,Completed
+TXN-880032,2024-05-10,Corporate Current,Office Rent,Debit,5194.17,807289.26,Completed
+TXN-880033,2024-05-14,Savings,Cloud Services,Debit,7058.97,800230.29,Completed
+TXN-880034,2024-05-18,Savings,Utilities,Debit,20833.16,779397.13,Completed
+TXN-880035,2024-05-22,Corporate Current,Cloud Services,Debit,12147.32,767249.81,Pending
+TXN-880036,2024-05-25,Checking,Vendor Payments,Debit,18794.37,748455.44,Completed
+TXN-880037,2024-05-30,Savings,Travel,Debit,5169.04,743286.4,Completed
+TXN-880038,2024-06-03,Credit Account,Vendor Payments,Debit,15972.4,727314.0,Completed
+TXN-880039,2024-06-05,Checking,Office Rent,Debit,1048.85,726265.15,Completed
+TXN-880040,2024-06-10,Savings,Office Rent,Debit,16807.47,709457.68,Completed
+TXN-880041,2024-06-13,Credit Account,Vendor Payments,Debit,6117.03,703340.65,Completed
+TXN-880042,2024-06-19,Savings,Consulting Income,Credit,46752.58,750093.23,Completed
+TXN-880043,2024-06-21,Savings,Vendor Payments,Debit,13245.46,736847.77,Completed
+TXN-880044,2024-06-25,Corporate Current,Travel,Debit,18143.89,718703.88,Completed
+TXN-880045,2024-06-30,Credit Account,Vendor Payments,Debit,20413.75,698290.13,Completed
+TXN-880046,2024-07-05,Checking,Travel,Debit,8261.25,690028.88,Completed
+TXN-880047,2024-07-09,Checking,Payroll Salary,Credit,76566.61,766595.49,Completed
+TXN-880048,2024-07-12,Credit Account,Payroll Salary,Credit,69016.74,835612.23,Completed
+TXN-880049,2024-07-17,Savings,Utilities,Debit,11795.29,823816.94,Completed
+TXN-880050,2024-07-20,Savings,Payroll Salary,Credit,70738.73,894555.67,Completed
+TXN-880051,2024-07-24,Checking,Vendor Payments,Debit,21748.66,872807.01,Completed
+TXN-880052,2024-07-27,Savings,Cloud Services,Debit,11575.2,861231.81,Completed
+TXN-880053,2024-08-02,Credit Account,Utilities,Debit,14321.03,846910.78,Completed
+TXN-880054,2024-08-04,Savings,Utilities,Debit,19110.08,827800.7,Completed
+TXN-880055,2024-08-10,Savings,Vendor Payments,Debit,3918.14,823882.56,Completed
+TXN-880056,2024-08-12,Savings,Vendor Payments,Debit,2443.38,821439.18,Completed
+TXN-880057,2024-08-18,Checking,Consulting Income,Credit,16311.03,837750.21,Completed
+TXN-880058,2024-08-22,Checking,Travel,Debit,9539.2,828211.01,Completed
+TXN-880059,2024-08-26,Savings,Cloud Services,Debit,6102.25,822108.76,Completed
+TXN-880060,2024-08-30,Savings,Payroll Salary,Credit,24210.35,846319.11,Completed
+TXN-880061,2024-09-03,Savings,Consulting Income,Credit,22235.92,868555.03,Completed
+TXN-880062,2024-09-07,Checking,Payroll Salary,Credit,73103.56,941658.59,Completed
+TXN-880063,2024-09-11,Checking,Consulting Income,Credit,25518.05,967176.64,Completed
+TXN-880064,2024-09-13,Corporate Current,Office Rent,Debit,1695.05,965481.59,Completed
+TXN-880065,2024-09-18,Corporate Current,Cloud Services,Debit,20413.62,945067.97,Completed
+TXN-880066,2024-09-21,Savings,Payroll Salary,Credit,51614.73,996682.7,Pending
+TXN-880067,2024-09-25,Checking,Travel,Debit,19548.82,977133.88,Completed
+TXN-880068,2024-10-01,Credit Account,Travel,Debit,7028.35,970105.53,Completed
+TXN-880069,2024-10-03,Credit Account,Travel,Debit,14113.73,955991.8,Completed
+TXN-880070,2024-10-07,Savings,Office Rent,Debit,6692.47,949299.33,Pending
+TXN-880071,2024-10-12,Credit Account,Vendor Payments,Debit,13765.9,935533.43,Completed
+TXN-880072,2024-10-15,Checking,Vendor Payments,Debit,17732.69,917800.74,Completed
+TXN-880073,2024-10-19,Checking,Cloud Services,Debit,12461.22,905339.52,Completed
+TXN-880074,2024-10-25,Savings,Payroll Salary,Credit,43939.38,949278.9,Completed

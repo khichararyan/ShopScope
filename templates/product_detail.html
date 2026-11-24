@@ -1,0 +1,874 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ product.title }} - ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top: 1.5rem; padding-bottom: 5rem;">
+  
+  <!-- Breadcrumb -->
+  <nav style="display: flex; gap: 0.5rem; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; align-items: center;">
+    <a href="{{ url_for('main.index') }}"><i class="fa-solid fa-house"></i> Home</a>
+    <span>/</span>
+    <a href="{{ url_for('products.product_explorer') }}">Products</a>
+    <span>/</span>
+    <a href="{{ url_for('products.product_explorer', category=product.category_slug) }}" style="text-transform: capitalize;">
+      {{ product.category_name }}
+    </a>
+    <span>/</span>
+    <span style="color: var(--text-main); font-weight: 600;">Product #{{ product.product_id }}</span>
+  </nav>
+
+  <!-- Product Detail Section -->
+  <div class="detail-grid">
+    <!-- Left: Product Image -->
+    <div class="detail-img-wrap">
+      <img src="{{ product.image_url or product.fallback_image or '/static/images/placeholder.svg' }}" 
+           alt="{{ product.title }}" 
+           class="detail-img"
+           onerror="window.handleImageError(this, '{{ product.subcategory_slug or product.category_slug or '' }}')">
+    </div>
+
+    <!-- Right: Product Information -->
+    <div class="detail-info">
+      <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.5rem;">
+        <span class="badge badge-primary" style="text-transform: capitalize; font-size: 0.825rem;">
+          {{ product.category_name }}
+        </span>
+        {% if product.subcategory_name %}
+        <span class="badge badge-info" style="font-size: 0.825rem;">
+          {{ product.subcategory_name }}
+        </span>
+        {% endif %}
+        {% if not product.is_demo %}
+        <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.8rem;">
+          <i class="fa-solid fa-circle-check"></i> Verified Retailer Product
+        </span>
+        {% else %}
+        <span class="badge" style="background: rgba(100, 116, 139, 0.15); color: #64748b; border: 1px solid rgba(100, 116, 139, 0.3); font-size: 0.8rem;">
+          <i class="fa-solid fa-flask"></i> Sample Demo Feed
+        </span>
+        {% endif %}
+      </div>
+
+      {% if product.brand %}
+      <div style="font-size: 0.85rem; font-weight: 700; color: #4f46e5; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.25rem;">
+        {{ product.brand }}{% if product.model_number %} &bull; {{ product.model_number }}{% endif %}
+      </div>
+      {% endif %}
+
+      <h1 class="detail-title">{{ product.title }}</h1>
+
+      <div class="card-rating" style="margin-bottom: 1.25rem; font-size: 0.95rem;">
+        <span class="stars" style="font-size: 1.1rem;">
+          {% for _ in range(product.rating_rate|int) %}★{% endfor %}{% if (product.rating_rate % 1) >= 0.5 %}½{% endif %}
+        </span>
+        <span class="rating-number">{{ product.rating_rate|round_rating }}</span>
+        <span class="rating-count">out of 5.0 ({{ product.rating_count }} customer reviews)</span>
+      </div>
+
+      <!-- Price Box -->
+      <div class="detail-price-box">
+        <div>
+          <div style="font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Current Price (INR)</div>
+          <div class="detail-price" id="displayCurrentPrice">{{ product.current_price|currency }}</div>
+          {% if product.mrp_inr %}
+          <span style="font-size: 0.82rem; color: #94a3b8; text-decoration: line-through; display: block; margin-top: 0.25rem;">MRP: ₹{{ '{:,.2f}'.format(product.mrp_inr) }}</span>
+          {% endif %}
+        </div>
+        <div>
+          <span class="stock-pill stock-in" style="font-size: 0.85rem; padding: 0.35rem 0.8rem;">
+            <i class="fa-solid fa-circle-check"></i> {{ product.stock_quantity }} units available
+          </span>
+        </div>
+      </div>
+
+      <!-- Multi-Retailer Live Deals Matrix Table -->
+      {% if retailer_listings %}
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem;" id="retailerComparisonBox">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="font-size: 0.9rem; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-tags" style="color: #6366f1;"></i>
+            <span>Available Across Retailers</span>
+            <span class="badge badge-success" style="font-size: 0.65rem; padding: 0.15rem 0.45rem;" title="Live E-Commerce Price Sync Active">
+              <i class="fa-solid fa-bolt"></i> Live API
+            </span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            {% if lowest_retailer_price_formatted %}
+            <span class="badge" style="background: #22c55e; color: white; font-size: 0.75rem; padding: 0.25rem 0.6rem;" id="lowestPriceBadge">
+              Lowest: {{ lowest_retailer_price_formatted }}
+            </span>
+            {% endif %}
+            <button type="button" id="refreshLivePricesBtn" class="btn btn-outline btn-sm" style="font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 6px;" title="Check real-time live prices across Amazon, Flipkart and connected stores">
+              <i class="fa-solid fa-arrows-rotate" id="refreshPricesIcon"></i> Live Check
+            </button>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+          {% for ret in retailer_listings %}
+          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.6rem 0.9rem; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; {% if ret.is_lowest %}border-left: 4px solid #16a34a; background: #f0fdf4;{% endif %}">
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
+              <span style="font-weight: 700; color: #334155;">{{ ret.retailer_name }}</span>
+              {% if ret.is_lowest %}
+              <span class="badge badge-success" style="font-size: 0.65rem; padding: 1px 5px;">Best Price</span>
+              {% endif %}
+            </div>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="text-align: right;">
+                <div style="font-weight: 800; font-size: 1rem; color: #059669;">{{ ret.selling_price_formatted }}</div>
+                {% if ret.discount_percent > 0 %}
+                <div style="font-size: 0.7rem; color: #16a34a;">{{ ret.discount_percent }}% off</div>
+                {% endif %}
+              </div>
+              {% if ret.link_status == 'variant_mismatch' %}
+              <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.75rem; padding: 0.35rem 0.65rem; cursor: not-allowed; display: inline-flex; align-items: center; gap: 0.35rem;" title="{{ ret.link_tooltip or 'Product Variant Mismatch' }}">
+                <i class="fa-solid fa-triangle-exclamation"></i> Variant mismatch
+              </button>
+              {% elif ret.is_valid_url and ret.clean_url and ret.link_status in ('verified_exact', 'verified') %}
+              <a href="{{ ret.clean_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.75rem; padding: 0.35rem 0.65rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Visit store listing on {{ ret.retailer_name }}">
+                Visit {{ ret.retailer_name }} <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+              {% else %}
+              <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #f1f5f9; color: #94a3b8; border: 1px solid #cbd5e1; font-size: 0.75rem; padding: 0.35rem 0.65rem; cursor: not-allowed; display: inline-flex; align-items: center; gap: 0.35rem;" title="{{ ret.link_tooltip or 'Product link unavailable' }}">
+                <i class="fa-solid fa-link-slash"></i> Product link unavailable
+              </button>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Description -->
+      <h3 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-main);">Product Overview</h3>
+      <p class="detail-desc">{{ product.description }}</p>
+
+      <!-- DBMS Metadata Box -->
+      <div style="background: #f1f5f9; border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 2rem; border-left: 4px solid var(--primary);">
+        <h4 style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; color: var(--text-main); margin-bottom: 0.5rem;">
+          <i class="fa-solid fa-database"></i> Database Entity Attributes
+        </h4>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+          <div><strong>Product ID (PK):</strong> {{ product.product_id }}</div>
+          <div><strong>Category ID (FK):</strong> {{ product.category_id }}</div>
+          <div><strong>Inventory Stock:</strong> {{ product.stock_quantity }}</div>
+          <div><strong>Price Audit Table:</strong> <code>price_history</code></div>
+        </div>
+      </div>
+
+      <!-- Cart Action Form -->
+      <form method="POST" action="{{ url_for('cart.add_to_cart') }}" style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap;">
+        <input type="hidden" name="product_id" value="{{ product.product_id }}">
+        <div style="display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: #ffffff;">
+          <label for="detailQty" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 0.75rem; background: var(--bg-body); border-right: 1px solid var(--border);">
+            Qty
+          </label>
+          <input
+            type="number"
+            id="detailQty"
+            name="quantity"
+            value="1"
+            min="1"
+            max="{{ product.stock_quantity }}"
+            style="width: 60px; padding: 0.5rem; border: none; text-align: center; font-size: 0.95rem; font-weight: 700;"
+          >
+        </div>
+        <button type="submit" class="btn btn-primary" style="padding: 0.65rem 1.75rem; font-size: 0.95rem;">
+          <i class="fa-solid fa-cart-plus"></i> Add to Cart
+        </button>
+      </form>
+
+      <!-- Action Buttons -->
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <button type="button" id="detailAlertBtn" class="btn btn-outline" style="color: #d97706; border-color: #fde68a;">
+          <i class="fa-solid fa-bell"></i> Set Price Alert
+        </button>
+        <a href="{{ url_for('compare.compare_page', ids=product.product_id) }}" class="btn btn-outline">
+          <i class="fa-solid fa-code-compare"></i> Compare Product
+        </a>
+        <a href="{{ url_for('products.product_explorer') }}" class="btn btn-secondary">
+          <i class="fa-solid fa-arrow-left"></i> Catalog
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Price History & Chart.js Section -->
+  <section style="background: #ffffff; border-radius: var(--radius-lg); padding: 2.5rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin: 2.5rem 0;">
+    <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+      <div>
+        <span class="badge badge-primary" style="margin-bottom: 0.5rem;"><i class="fa-solid fa-clock-rotate-left"></i> Time-Series Price Analytics</span>
+        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main);">Historical Price Trends</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">
+          Recorded observations queried from MySQL <code>price_history</code> table (managed by <code>trg_after_product_price_update</code> trigger)
+        </p>
+      </div>
+
+      <!-- Summary KPI Pills -->
+      <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+        <div style="background: var(--bg-body); padding: 0.6rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); text-align: center;">
+          <div style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Observations</div>
+          <div style="font-size: 1.15rem; font-weight: 800; color: var(--text-main);" id="kpiObservationsCount">{{ observation_count }}</div>
+        </div>
+        <div style="background: var(--bg-body); padding: 0.6rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); text-align: center;">
+          <div style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Lowest Recorded</div>
+          <div style="font-size: 1.15rem; font-weight: 800; color: #16a34a;" id="kpiMinPrice">${{ min_recorded_price|round(2) }}</div>
+        </div>
+        <div style="background: var(--bg-body); padding: 0.6rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); text-align: center;">
+          <div style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Highest Recorded</div>
+          <div style="font-size: 1.15rem; font-weight: 800; color: var(--primary);" id="kpiMaxPrice">${{ max_recorded_price|round(2) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Helpful Message When Product Has Only One Price Observation -->
+    <div id="singleObservationAlert" style="background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: var(--radius-sm); padding: 1rem 1.25rem; font-size: 0.9rem; color: #1e40af; margin-bottom: 2rem; {% if not has_single_observation %}display: none;{% endif %}">
+      <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
+        <i class="fa-solid fa-circle-info" style="font-size: 1.25rem; margin-top: 2px;"></i>
+        <div>
+          <strong>Single Recorded Observation:</strong>
+          This product currently has exactly <strong>1</strong> baseline price observation recorded from the Fake Store API (Initial Catalog Listing). The price has remained stable since ingestion.
+          <br>
+          <span style="font-size: 0.825rem; color: #1d4ed8;">
+            You can use the <strong>Simulated Price Revision Tool</strong> below to test the active MySQL trigger and observe real-time chart points populate.
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Chart.js Canvas -->
+    <div style="position: relative; height: 320px; width: 100%; margin-bottom: 2.5rem;">
+      <canvas id="productPriceChart"></canvas>
+    </div>
+
+    <!-- Recorded Price Observations Audit Table -->
+    <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-main);">
+      Recorded Price Observation Log
+    </h3>
+    <div style="overflow-x: auto; margin-bottom: 2.5rem;">
+      <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+        <thead>
+          <tr style="border-bottom: 2px solid var(--border); background: #f8fafc; text-align: left;">
+            <th style="padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 700;">#</th>
+            <th style="padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 700;">Recorded Timestamp</th>
+            <th style="padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 700;">Observed Price</th>
+            <th style="padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 700;">Price Delta</th>
+            <th style="padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 700;">Event / Reason</th>
+            <th style="padding: 0.75rem 1rem; color: var(--text-muted); font-weight: 700;">Data Source</th>
+          </tr>
+        </thead>
+        <tbody id="priceObservationTableBody">
+          {% for obs in price_history %}
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 0.75rem 1rem; color: var(--text-muted);">{{ loop.index }}</td>
+            <td style="padding: 0.75rem 1rem; font-family: monospace; font-size: 0.85rem;">{{ obs.changed_at_str }}</td>
+            <td style="padding: 0.75rem 1rem; font-weight: 700; color: var(--text-main);">
+              {{ obs.new_price|currency }}
+            </td>
+            <td style="padding: 0.75rem 1rem;">
+              {% if obs.price_change > 0 %}
+                <span class="badge badge-warning" style="color: #b45309;">+{{ obs.price_change|currency }}</span>
+              {% elif obs.price_change < 0 %}
+                <span class="badge badge-success" style="color: #15803d;">-{{ (obs.price_change|abs)|currency }}</span>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.8rem;">₹0.00 (Baseline)</span>
+              {% endif %}
+            </td>
+            <td style="padding: 0.75rem 1rem;">{{ obs.change_reason }}</td>
+            <td style="padding: 0.75rem 1rem;">
+              {% if obs.is_simulated %}
+                <span class="badge badge-warning"><i class="fa-solid fa-flask"></i> {{ obs.source_badge }}</span>
+              {% else %}
+                <span class="badge badge-info"><i class="fa-solid fa-cloud"></i> {{ obs.source_badge }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Manual Simulated Price Revision Tool (Demonstration & Evaluation) -->
+    <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: var(--radius-lg); padding: 1.75rem;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+        <h3 style="font-size: 1.1rem; font-weight: 700; color: #6b21a8;">
+          <i class="fa-solid fa-vial"></i> Simulate Price Revision (MySQL Trigger Live Test)
+        </h3>
+        <span class="badge badge-warning" style="background: #f3e8ff; color: #7e22ce;">
+          DBMS Evaluator Tool
+        </span>
+      </div>
+      <p style="font-size: 0.85rem; color: #6b21a8; margin-bottom: 1.25rem; line-height: 1.5;">
+        Test the active MySQL database trigger <code>trg_after_product_price_update</code>. When you submit a new price, an <code>UPDATE products</code> statement executes. The trigger automatically detects the price discrepancy, computes the delta, and logs a new immutable audit row into <code>price_history</code>.
+        <strong>Notice:</strong> Manually simulated revisions are strictly marked with the <em>Simulated Price Revision</em> badge to ensure authentic API data and simulation entries remain clearly distinguishable.
+      </p>
+
+      <form id="simulatePriceForm" style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+        <div style="flex: 1; min-width: 160px;">
+          <label for="newPriceInput" style="display: block; font-size: 0.8rem; font-weight: 700; color: #581c87; margin-bottom: 0.4rem;">
+            New Price (INR / ₹)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            id="newPriceInput"
+            class="price-input"
+            style="padding: 0.6rem 0.8rem; font-size: 0.95rem; background: #ffffff; border-color: #d8b4fe;"
+            placeholder="e.g. 7499.00"
+            required
+          >
+        </div>
+
+        <div style="flex: 2; min-width: 220px;">
+          <label for="simulationReasonInput" style="display: block; font-size: 0.8rem; font-weight: 700; color: #581c87; margin-bottom: 0.4rem;">
+            Simulation Reason Note (Optional)
+          </label>
+          <input
+            type="text"
+            id="simulationReasonInput"
+            class="price-input"
+            style="padding: 0.6rem 0.8rem; font-size: 0.95rem; background: #ffffff; border-color: #d8b4fe;"
+            placeholder="e.g. Weekend Flash Sale, Holiday Markdown..."
+            maxlength="100"
+          >
+        </div>
+
+        <button type="submit" id="simulateSubmitBtn" class="btn btn-primary" style="background: #7e22ce; border-color: #7e22ce; padding: 0.65rem 1.5rem;">
+          <i class="fa-solid fa-bolt"></i> Execute Trigger
+        </button>
+      </form>
+      <div id="simulationFeedback" style="margin-top: 1rem; font-size: 0.875rem; display: none;"></div>
+    </div>
+
+  </section>
+
+  <!-- Customer Reviews & Ratings Section (Powered by MySQL reviews table & triggers) -->
+  <section style="background: var(--bg-surface); border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); padding: 2.25rem; margin-top: 2.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 2rem;">
+      <div>
+        <span class="badge badge-primary" style="margin-bottom: 0.5rem;">
+          <i class="fa-solid fa-star-half-stroke"></i> Relational DBMS Ratings &amp; Reviews
+        </span>
+        <h2 style="font-size: 1.6rem; font-weight: 800; color: var(--text-main); margin: 0 0 0.4rem;">
+          Customer Reviews &amp; Ratings
+        </h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">
+          Ratings dynamically calculated via MySQL trigger <code>trg_after_review_insert</code> on the <code>reviews</code> table.
+        </p>
+      </div>
+
+      <!-- Rating Score Card -->
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem 1.75rem; text-align: center; min-width: 180px;">
+        <div style="font-size: 2.5rem; font-weight: 900; color: var(--text-main); line-height: 1;">
+          {{ product.rating_rate|round_rating }}
+        </div>
+        <div style="color: #f59e0b; font-size: 1.1rem; margin: 0.35rem 0;">
+          {% set full_stars = product.rating_rate|int %}
+          {% for i in range(1, 6) %}
+            {% if i <= full_stars %}
+              <i class="fa-solid fa-star"></i>
+            {% elif i == full_stars + 1 and (product.rating_rate - full_stars) >= 0.5 %}
+              <i class="fa-solid fa-star-half-stroke"></i>
+            {% else %}
+              <i class="fa-regular fa-star" style="color: #cbd5e1;"></i>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <div style="font-size: 0.8rem; color: #64748b; font-weight: 600;">
+          {{ product.rating_count }} Verified Review{% if product.rating_count != 1 %}s{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Review Form / Login Prompt -->
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; margin-bottom: 2.5rem;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-top: 0; margin-bottom: 0.75rem;">
+        <i class="fa-solid fa-pen-to-square" style="color: var(--primary); margin-right: 0.5rem;"></i> Write a Verified Customer Review
+      </h3>
+
+      {% if current_user %}
+      <form action="{{ url_for('products.add_product_review', product_id=product.product_id) }}" method="POST">
+        <div style="display: grid; grid-template-columns: 180px 1fr; gap: 1rem; margin-bottom: 1rem;">
+          <div>
+            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">
+              Your Rating (1-5 Stars)
+            </label>
+            <select name="rating" required class="form-control" style="font-weight: 600; color: #b45309;">
+              <option value="5" selected>★★★★★ 5 - Outstanding</option>
+              <option value="4">★★★★☆ 4 - Very Good</option>
+              <option value="3">★★★☆☆ 3 - Average</option>
+              <option value="2">★★☆☆☆ 2 - Below Expectations</option>
+              <option value="1">★☆☆☆☆ 1 - Poor</option>
+            </select>
+          </div>
+          <div>
+            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">
+              Review Headline
+            </label>
+            <input type="text" name="headline" required placeholder="e.g. Exceptional build quality and performance" class="form-control" maxlength="200">
+          </div>
+        </div>
+
+        <div style="margin-bottom: 1rem;">
+          <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">
+            Detailed Review &amp; Experience
+          </label>
+          <textarea name="comment" required rows="3" placeholder="Share your experience regarding performance, display, value for money, etc." class="form-control"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="font-size: 0.875rem; padding: 0.55rem 1.25rem;">
+          <i class="fa-solid fa-paper-plane"></i> Submit Review &amp; Trigger Recalculation
+        </button>
+      </form>
+      {% else %}
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <span style="font-size: 0.9rem; color: #64748b;">
+          Please sign in to share your verified review and test the live MySQL rating trigger.
+        </span>
+        <a href="{{ url_for('auth.login', next=url_for('products.product_detail', product_id=product.product_id)) }}" class="btn btn-primary btn-sm">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Review
+        </a>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Published Customer Reviews List -->
+    <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">
+      Verified Customer Reviews ({{ reviews|length }})
+    </h3>
+
+    {% if reviews %}
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      {% for rev in reviews %}
+      <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <div style="color: #f59e0b; font-size: 0.95rem;">
+              {% for i in range(1, 6) %}
+                {% if i <= rev.rating %}
+                  <i class="fa-solid fa-star"></i>
+                {% else %}
+                  <i class="fa-regular fa-star" style="color: #cbd5e1;"></i>
+                {% endif %}
+              {% endfor %}
+            </div>
+            <strong style="font-size: 0.95rem; color: #0f172a;">{{ rev.headline }}</strong>
+          </div>
+          <span style="font-size: 0.78rem; color: #94a3b8;">
+            {{ rev.created_at.strftime('%d %b %Y') if rev.created_at else 'Recently' }}
+          </span>
+        </div>
+        <p style="font-size: 0.88rem; color: #334155; line-height: 1.5; margin: 0 0 0.6rem;">
+          {{ rev.comment }}
+        </p>
+        <div style="font-size: 0.75rem; color: #64748b; display: flex; align-items: center; gap: 0.35rem;">
+          <i class="fa-solid fa-circle-check" style="color: #10b981;"></i>
+          <span>Verified Buyer: <strong>{{ rev.customer_name }}</strong></span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 2.5rem 1rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; color: #64748b;">
+      <i class="fa-regular fa-comments" style="font-size: 2.5rem; color: #94a3b8; margin-bottom: 0.75rem;"></i>
+      <h4 style="font-size: 1.05rem; font-weight: 700; color: #334155; margin: 0 0 0.35rem;">No Customer Reviews Yet</h4>
+      <p style="font-size: 0.85rem; margin: 0;">Be the first verified customer to submit a review and rate this product!</p>
+    </div>
+    {% endif %}
+
+  </section>
+
+  <!-- Similar Products in Category -->
+  {% if related_products %}
+  <section style="margin: 3.5rem 0 2rem;">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Similar Products in {{ product.category_name|capitalize }}</h2>
+        <p class="section-desc">More related items from MySQL database</p>
+      </div>
+    </div>
+
+    <div class="product-grid">
+      {% for rp in related_products %}
+      <div class="product-card">
+        <div class="card-img-wrap" style="height: 180px;">
+          <img src="{{ rp.image_url or rp.fallback_image or '/static/images/placeholder.svg' }}" 
+               alt="{{ rp.title }}" 
+               class="card-img" 
+               loading="lazy"
+               onerror="window.handleImageError(this, '{{ rp.subcategory_slug or rp.category_slug or '' }}')">
+        </div>
+        <div class="card-body">
+          <h3 class="card-title" style="font-size: 0.9rem;" title="{{ rp.title }}">{{ rp.title }}</h3>
+          <div class="card-footer">
+            <span class="price-val" style="font-size: 1.15rem;">{{ rp.current_price|currency }}</span>
+            <a href="{{ url_for('products.product_detail', product_id=rp.product_id) }}" class="btn btn-primary btn-sm">
+              View
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const ctx = document.getElementById('productPriceChart');
+  if (!ctx) return;
+
+  const rawObservations = {{ price_history|tojson }};
+  const productId = {{ product.product_id }};
+  const exchangeRate = {{ exchange_rate_info.rate }};
+  let currentPrice = {{ product.current_price|float }};
+
+  // Helper to format chart points in Indian Rupees
+  function buildChartData(observations) {
+    let labels = [];
+    let dataPoints = [];
+
+    if (observations.length === 1) {
+      // If only 1 observation, display two points on x-axis representing stable baseline
+      const ts = observations[0].changed_at_str || 'Initial Ingestion';
+      labels = [ts + ' (Baseline)', ts + ' (Current)'];
+      const pInr = observations[0].new_price_inr || (observations[0].new_price * exchangeRate);
+      dataPoints = [pInr, pInr];
+    } else {
+      labels = observations.map(o => o.changed_at_str);
+      dataPoints = observations.map(o => o.new_price_inr || (o.new_price * exchangeRate));
+    }
+
+    return { labels, dataPoints };
+  }
+
+  const initialData = buildChartData(rawObservations);
+
+  const chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: initialData.labels,
+      datasets: [{
+        label: 'Price (₹ INR)',
+        data: initialData.dataPoints,
+        borderColor: '#4f46e5',
+        backgroundColor: 'rgba(79, 70, 229, 0.08)',
+        fill: true,
+        borderWidth: 2.5,
+        tension: 0.25,
+        pointBackgroundColor: rawObservations.map(o => o.is_simulated ? '#f59e0b' : '#4f46e5'),
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 2,
+        pointRadius: 6,
+        pointHoverRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              const idx = Math.min(context.dataIndex, rawObservations.length - 1);
+              const obs = rawObservations[idx];
+              const prefix = obs && obs.is_simulated ? '[Simulated] ' : '[API Baseline] ';
+              const inrStr = '₹' + Number(context.parsed.y).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              return `${prefix}Price: ${inrStr}`;
+            },
+            afterLabel: function(context) {
+              const idx = Math.min(context.dataIndex, rawObservations.length - 1);
+              const obs = rawObservations[idx];
+              return obs ? `Event: ${obs.change_reason}` : '';
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          ticks: {
+            callback: function(val) {
+              return '₹' + Number(val).toLocaleString('en-IN');
+            }
+          }
+        }
+      }
+      scales: {
+        y: {
+          beginAtZero: false,
+          ticks: {
+            callback: function(val) { return '$' + val; },
+            font: { family: 'inherit' }
+          },
+          grid: { color: '#f1f5f9' }
+        },
+        x: {
+          ticks: { font: { family: 'inherit', size: 11 } },
+          grid: { color: '#f1f5f9' }
+        }
+      }
+    }
+  });
+
+  // Handle Simulated Price Revision Form
+  const form = document.getElementById('simulatePriceForm');
+  const priceInput = document.getElementById('newPriceInput');
+  const reasonInput = document.getElementById('simulationReasonInput');
+  const feedback = document.getElementById('simulationFeedback');
+  const submitBtn = document.getElementById('simulateSubmitBtn');
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const val = parseFloat(priceInput.value);
+      const note = reasonInput.value.trim();
+
+      if (isNaN(val) || val <= 0) {
+        showFeedback('Please enter a valid price greater than ₹0.00.', 'error');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Triggering...';
+
+      try {
+        const res = await fetch(`/api/products/${productId}/simulate-price`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ new_price: val, reason_note: note })
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'no_change') {
+          showFeedback(data.message, 'warning');
+          return;
+        }
+
+        if (data.status !== 'success') {
+          showFeedback(data.message || 'Error executing price revision.', 'error');
+          return;
+        }
+
+        // Successfully triggered!
+        showFeedback(data.message, 'success');
+        if (window.showToast) window.showToast('MySQL Trigger fired! New audit record created in price_history.', 'success');
+
+        // Update current price displays
+        currentPrice = data.new_price;
+        const displayINR = data.new_price_formatted || (window.formatINR ? window.formatINR(data.new_price_inr || (data.new_price > 500 ? data.new_price : data.new_price * 93.93)) : `₹${data.new_price.toFixed(2)}`);
+        document.getElementById('displayCurrentPrice').textContent = displayINR;
+
+        // Append new observation to local array
+        const newObs = {
+          history_id: data.recorded_observation.history_id,
+          old_price: data.recorded_observation.old_price,
+          new_price: data.recorded_observation.new_price,
+          new_price_inr: data.recorded_observation.new_price_inr || (data.recorded_observation.new_price > 500 ? data.recorded_observation.new_price : data.recorded_observation.new_price * 93.93),
+          price_change: data.recorded_observation.price_change,
+          price_change_inr: data.recorded_observation.price_change_inr || (data.recorded_observation.price_change > 500 ? data.recorded_observation.price_change : data.recorded_observation.price_change * 93.93),
+          change_reason: data.recorded_observation.change_reason,
+          changed_at_str: data.recorded_observation.timestamp || data.recorded_observation.changed_at,
+          is_simulated: true,
+          source_badge: 'Simulated Price Revision'
+        };
+        rawObservations.push(newObs);
+
+        // Update KPI metrics
+        document.getElementById('kpiObservationsCount').textContent = rawObservations.length;
+        const pricesINR = rawObservations.map(o => o.new_price_inr || (o.new_price > 500 ? o.new_price : o.new_price * 93.93));
+        const formatHelper = window.formatINR || (v => `₹${Number(v).toFixed(2)}`);
+        document.getElementById('kpiMinPrice').textContent = formatHelper(Math.min(...pricesINR));
+        document.getElementById('kpiMaxPrice').textContent = formatHelper(Math.max(...pricesINR));
+
+        // Hide single observation alert if present
+        const singleAlert = document.getElementById('singleObservationAlert');
+        if (singleAlert) singleAlert.style.display = 'none';
+
+        // Update Chart.js dataset live
+        const updatedChartData = buildChartData(rawObservations);
+        chartInstance.data.labels = updatedChartData.labels;
+        chartInstance.data.datasets[0].data = updatedChartData.dataPoints;
+        chartInstance.data.datasets[0].pointBackgroundColor = rawObservations.map(o => o.is_simulated ? '#f59e0b' : '#4f46e5');
+        chartInstance.update();
+
+        // Append row to HTML table
+        const tbody = document.getElementById('priceObservationTableBody');
+        const deltaVal = newObs.price_change_inr || newObs.price_change;
+        const deltaBadge = deltaVal > 0
+          ? `<span class="badge badge-warning" style="color: #b45309;">+${formatHelper(deltaVal)}</span>`
+          : `<span class="badge badge-success" style="color: #15803d;">-${formatHelper(Math.abs(deltaVal))}</span>`;
+
+        const newRow = document.createElement('tr');
+        newRow.style.borderBottom = '1px solid var(--border)';
+        newRow.style.backgroundColor = '#faf5ff';
+        newRow.innerHTML = `
+          <td style="padding: 0.75rem 1rem; color: var(--text-muted);">${rawObservations.length}</td>
+          <td style="padding: 0.75rem 1rem; font-family: monospace; font-size: 0.85rem;">${newObs.changed_at_str}</td>
+          <td style="padding: 0.75rem 1rem; font-weight: 700; color: var(--text-main);">${formatHelper(newObs.new_price_inr || newObs.new_price)}</td>
+          <td style="padding: 0.75rem 1rem;">${deltaBadge}</td>
+          <td style="padding: 0.75rem 1rem;">${newObs.change_reason}</td>
+          <td style="padding: 0.75rem 1rem;">
+            <span class="badge badge-warning"><i class="fa-solid fa-flask"></i> Simulated Price Revision</span>
+          </td>
+        `;
+        tbody.appendChild(newRow);
+
+        // Reset input fields
+        priceInput.value = '';
+        reasonInput.value = '';
+
+      } catch (err) {
+        showFeedback('Network error while simulating price revision.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Execute Trigger';
+      }
+    });
+  }
+
+  function showFeedback(msg, type) {
+    if (!feedback) return;
+    feedback.style.display = 'block';
+    const colors = {
+      success: { bg: '#dcfce7', text: '#15803d', border: '#86efac' },
+      warning: { bg: '#fef3c7', text: '#b45309', border: '#fde68a' },
+      error: { bg: '#fee2e2', text: '#b91c1c', border: '#fca5a5' }
+    };
+    const c = colors[type] || colors.info;
+    feedback.style.background = c.bg;
+    feedback.style.color = c.text;
+    feedback.style.border = `1px solid ${c.border}`;
+    feedback.style.borderRadius = '6px';
+    feedback.style.padding = '0.65rem 1rem';
+    feedback.innerHTML = msg;
+  }
+  // Price Alert Modal Integration for Detail Page
+  const detailAlertBtn = document.getElementById('detailAlertBtn');
+  const alertModal = document.getElementById('priceAlertModal');
+  const closeAlertModalBtn = document.getElementById('closeAlertModalBtn');
+  const cancelAlertModalBtn = document.getElementById('cancelAlertModalBtn');
+  const priceAlertForm = document.getElementById('priceAlertForm');
+  const targetPriceInput = document.getElementById('targetPriceInput');
+
+  if (detailAlertBtn && alertModal) {
+    detailAlertBtn.addEventListener('click', () => {
+      alertModal.style.display = 'flex';
+      if (targetPriceInput) targetPriceInput.focus();
+    });
+  }
+
+  function closeAlertModal() {
+    if (alertModal) alertModal.style.display = 'none';
+  }
+
+  if (closeAlertModalBtn) closeAlertModalBtn.addEventListener('click', closeAlertModal);
+  if (cancelAlertModalBtn) cancelAlertModalBtn.addEventListener('click', closeAlertModal);
+
+  if (priceAlertForm) {
+    priceAlertForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const targetPrice = targetPriceInput.value;
+      try {
+        const res = await fetch('/api/alerts/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ product_id: productId, target_price: targetPrice })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          if (window.showToast) window.showToast('Price alert successfully activated!', 'success');
+          closeAlertModal();
+        } else if (res.status === 401) {
+          if (window.showToast) window.showToast('Please login to set price alerts.', 'warning');
+          setTimeout(() => { window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname); }, 1500);
+        } else {
+          if (window.showToast) window.showToast(data.message || 'Error setting price alert.', 'error');
+        }
+      } catch (err) {
+        if (window.showToast) window.showToast('Network error while setting alert.', 'error');
+      }
+    });
+  }
+
+  // Live E-Commerce API Price Check Handler
+  const refreshLivePricesBtn = document.getElementById('refreshLivePricesBtn');
+  const refreshPricesIcon = document.getElementById('refreshPricesIcon');
+  if (refreshLivePricesBtn) {
+    refreshLivePricesBtn.addEventListener('click', async () => {
+      if (refreshPricesIcon) refreshPricesIcon.classList.add('fa-spin');
+      refreshLivePricesBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/products/${productId}/live-pricing`);
+        const data = await res.json();
+        if (res.ok && data.success) {
+          if (window.showToast) {
+            window.showToast(`Live prices verified across ${data.total_stores} connected stores! Best deal: ${data.lowest_retailer} (${data.lowest_price_formatted})`, 'success');
+          }
+          const lowestBadge = document.getElementById('lowestPriceBadge');
+          if (lowestBadge && data.lowest_price_formatted) {
+            lowestBadge.textContent = `Lowest: ${data.lowest_price_formatted}`;
+          }
+        } else {
+          if (window.showToast) window.showToast('Unable to refresh live prices at this moment.', 'warning');
+        }
+      } catch (err) {
+        if (window.showToast) window.showToast('Network error checking live store prices.', 'error');
+      } finally {
+        if (refreshPricesIcon) refreshPricesIcon.classList.remove('fa-spin');
+        refreshLivePricesBtn.disabled = false;
+      }
+    });
+  }
+});
+</script>
+
+<!-- Price Alert Modal Component -->
+<div id="priceAlertModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div style="background: #fff; width: 100%; max-width: 440px; border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; animation: popIn 0.2s ease-out;">
+    <div style="background: #f8fafc; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: #0f172a;">
+        <i class="fa-solid fa-bell" style="color: #f59e0b;"></i>
+        <span>Create Price Drop Alert</span>
+      </div>
+      <button type="button" id="closeAlertModalBtn" style="background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #94a3b8;">&times;</button>
+    </div>
+    <form id="priceAlertForm" style="padding: 1.25rem;">
+      <div style="margin-bottom: 1rem;">
+        <div style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.25rem;">Product</div>
+        <div style="font-weight: 600; font-size: 0.95rem; color: #1e293b; line-height: 1.3;">{{ product.title }}</div>
+        <div style="font-size: 0.85rem; color: #059669; font-weight: 600; margin-top: 0.25rem;">
+          Current Benchmark: {{ product.current_price|currency }}
+        </div>
+      </div>
+
+      <div style="margin-bottom: 1rem;">
+        <label for="targetPriceInput" style="display: block; font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 0.35rem;">
+          Notify me when price drops below (INR ₹):
+        </label>
+        <div style="position: relative;">
+          <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #64748b; font-weight: 600;">₹</span>
+          <input type="number" id="targetPriceInput" required min="1" step="50" class="form-control" style="padding-left: 26px; font-weight: 600; font-size: 1rem;" placeholder="e.g. 59999">
+        </div>
+        <small style="color: #64748b; font-size: 0.75rem; margin-top: 0.25rem; display: block;">
+          We will trigger an in-app notification when any store drops below this price.
+        </small>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.5rem;">
+        <button type="button" id="cancelAlertModalBtn" class="btn btn-outline btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" style="background: #f59e0b; border-color: #d97706;">
+          <i class="fa-solid fa-bell"></i> Set Price Alert
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}ShopScope - Smart Data & E-Commerce Analytics Platform{% endblock %}</title>
+  
+  <!-- Early Theme Init to Prevent Flash of Unstyled Theme -->
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  
+  <!-- Global Image Fallback & Error Handler -->
+  <script>
+    (function() {
+      const CATEGORY_FALLBACKS = {
+        smartphones: '/static/images/categories/smartphones.svg',
+        smartphone: '/static/images/categories/smartphones.svg',
+        phones: '/static/images/categories/smartphones.svg',
+        mobile: '/static/images/categories/smartphones.svg',
+        laptops: '/static/images/categories/laptops.svg',
+        laptop: '/static/images/categories/laptops.svg',
+        computers: '/static/images/categories/laptops.svg',
+        audio_headphones: '/static/images/categories/audio_headphones.svg',
+        headphones: '/static/images/categories/audio_headphones.svg',
+        audio: '/static/images/categories/audio_headphones.svg',
+        earbuds: '/static/images/categories/audio_headphones.svg',
+        monitors: '/static/images/categories/monitors.svg',
+        monitor: '/static/images/categories/monitors.svg',
+        displays: '/static/images/categories/monitors.svg',
+        storage: '/static/images/categories/storage.svg',
+        storage_drives: '/static/images/categories/storage.svg',
+        ssd: '/static/images/categories/storage.svg',
+        electronics: '/static/images/categories/electronics.svg',
+        clothing: '/static/images/categories/clothing.svg',
+        jewelery: '/static/images/categories/jewelery.svg',
+        jewelry: '/static/images/categories/jewelery.svg'
+      };
+
+      window.handleImageError = function(imgElement, categoryHint = '') {
+        if (!imgElement) return;
+        imgElement.onerror = null; // Prevent infinite error recursion
+
+        let fallback = '/static/images/placeholder.svg';
+        if (categoryHint) {
+          const cleaned = String(categoryHint).toLowerCase().trim().replace(/[-\s]/g, '_');
+          if (CATEGORY_FALLBACKS[cleaned]) {
+            fallback = CATEGORY_FALLBACKS[cleaned];
+          } else {
+            for (const [key, path] of Object.entries(CATEGORY_FALLBACKS)) {
+              if (cleaned.includes(key)) {
+                fallback = path;
+                break;
+              }
+            }
+          }
+        }
+
+        imgElement.src = fallback;
+        imgElement.classList.add('img-fallback');
+        imgElement.setAttribute('data-fallback', 'true');
+      };
+
+      // Standard Indian Rupee Number Formatting Utility
+      window.formatINR = function(val) {
+        if (val === null || val === undefined || isNaN(val)) return '₹0.00';
+        try {
+          return new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            maximumFractionDigits: 2
+          }).format(Number(val));
+        } catch (e) {
+          return '₹' + Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+      };
+    })();
+  </script>
+  
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Chart.js for Interactive Visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+  <!-- Top Live Currency & Status Strip -->
+  {% if exchange_rate_info %}
+  <div class="top-announcement-strip">
+    <div class="container strip-inner">
+      <div class="strip-item">
+        <i class="fa-solid fa-indian-rupee-sign"></i>
+        <span>Pricing Currency: <strong>Indian Rupee (INR / ₹)</strong> &bull; Forex Rate: 1 USD = {{ exchange_rate_info.rate_formatted }}</span>
+        {% if exchange_rate_info.is_outdated %}
+        <span class="badge badge-warning" style="font-size: 0.7rem; padding: 0.15rem 0.5rem; margin-left: 0.35rem;" title="Stored exchange rate is older than 24 hours. Offline fallback active.">
+          <i class="fa-solid fa-triangle-exclamation"></i> Cached Rate
+        </span>
+        {% else %}
+        <span class="badge badge-success" style="font-size: 0.7rem; padding: 0.15rem 0.5rem; margin-left: 0.35rem;" title="Live exchange rate synchronized via {{ exchange_rate_info.source }}">
+          <i class="fa-solid fa-bolt"></i> Live API
+        </span>
+        {% endif %}
+      </div>
+      <div class="strip-item d-none-sm" style="color: var(--text-muted); font-size: 0.8rem;">
+        <i class="fa-regular fa-clock"></i> Updated: {{ exchange_rate_info.last_updated_str }}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <div class="container nav-container">
+      <a href="{{ url_for('main.index') }}" class="brand-logo">
+        <div class="brand-icon-box">
+          <i class="fa-solid fa-chart-simple"></i>
+        </div>
+        <div class="brand-text-wrap">
+          <span class="brand-title">ShopScope</span>
+          <span class="brand-badge">Analytics Platform</span>
+        </div>
+      </a>
+
+      <ul class="nav-links">
+        <li>
+          <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}">
+            <i class="fa-solid fa-house"></i> Home
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('csv.upload_page') }}" class="nav-link {% if request.endpoint and 'csv.' in request.endpoint %}active{% endif %}" style="font-weight: 700; color: var(--primary);">
+            <i class="fa-solid fa-file-csv"></i> CSV Analytics <span class="badge badge-pill badge-primary" style="font-size: 0.65rem;">AI</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('products.product_explorer') }}" class="nav-link {% if request.endpoint == 'products.product_explorer' %}active{% endif %}">
+            <i class="fa-solid fa-store"></i> Product Explorer
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('products.sample_products_page') }}" class="nav-link {% if request.endpoint == 'products.sample_products_page' %}active{% endif %}" title="Academic DBMS demonstration catalog">
+            <i class="fa-solid fa-flask"></i> Sample Catalog
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('compare.compare_page') }}" class="nav-link {% if request.endpoint == 'compare.compare_page' %}active{% endif %}">
+            <i class="fa-solid fa-code-compare"></i> Compare <span id="navCompareBadge" class="badge badge-primary" style="font-size: 0.65rem; padding: 0.1rem 0.4rem; display: none;">0</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('analytics.analytics_dashboard') }}" class="nav-link {% if request.endpoint == 'analytics.analytics_dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-chart-pie"></i> Analytics
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('retailer.data_sources_page') }}" class="nav-link {% if request.endpoint == 'retailer.data_sources_page' %}active{% endif %}" title="View official retailer API connections and data health">
+            <i class="fa-solid fa-network-wired"></i> Data Sources
+          </a>
+        </li>
+        {% if current_user and current_user.role == 'admin' %}
+        <li>
+          <a href="{{ url_for('admin.admin_dashboard') }}" class="nav-link {% if request.endpoint and 'admin.' in request.endpoint %}active{% endif %}" style="color: #7e22ce; font-weight: 700;">
+            <i class="fa-solid fa-shield-halved"></i> Admin
+          </a>
+        </li>
+        {% endif %}
+        <li>
+          <a href="{{ url_for('main.about') }}" class="nav-link {% if request.endpoint == 'main.about' %}active{% endif %}">
+            <i class="fa-solid fa-circle-info"></i> About
+          </a>
+        </li>
+      </ul>
+
+      <div class="nav-actions">
+        <!-- Light / Dark Theme Switcher -->
+        <button type="button" id="themeToggleBtn" class="btn btn-icon theme-toggle-btn" title="Toggle Theme" aria-label="Toggle Theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+
+        <!-- Price Alerts & Notification Center -->
+        <a href="{{ url_for('alert.alerts_page') }}" class="btn btn-secondary btn-sm" style="position: relative;" title="Price Alerts & Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span id="navNotificationBadge" class="badge" style="background: #ef4444; color: white; font-size: 0.65rem; padding: 0.15rem 0.4rem; margin-left: 2px; {% if not unread_notification_count or unread_notification_count == 0 %}display: none;{% endif %}">
+            {{ unread_notification_count or 0 }}
+          </span>
+        </a>
+
+        <!-- Shopping Cart Icon & Badge -->
+        <a href="{{ url_for('cart.view_cart') }}" class="btn btn-secondary btn-sm cart-btn" style="position: relative;" title="View Shopping Cart">
+          <i class="fa-solid fa-cart-shopping"></i>
+          <span id="navCartBadge" class="badge badge-primary" style="font-size: 0.7rem; padding: 0.15rem 0.45rem; margin-left: 4px; {% if nav_cart_count == 0 %}display: none;{% endif %}">
+            {{ nav_cart_count }}
+          </span>
+        </a>
+
+        {% if current_user %}
+        <!-- User Menu -->
+        <div class="user-menu-wrap">
+          <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline btn-sm">
+            <i class="fa-solid fa-box-archive"></i> Orders
+          </a>
+          <a href="{{ url_for('auth.profile') }}" class="btn btn-secondary btn-sm" title="View Profile">
+            <i class="fa-solid fa-user"></i> {{ current_user.name.split(' ')[0] }}
+          </a>
+          <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-logout" title="Log out">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </a>
+        </div>
+        {% else %}
+        <!-- Login & Register -->
+        <div class="auth-buttons-wrap">
+          <a href="{{ url_for('auth.login') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-right-to-bracket"></i> Login
+          </a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">
+            Register
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash Notification Messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="container" style="margin-top: 1.25rem;">
+      {% for category, message in messages %}
+      <div class="alert-box alert-{{ category }}">
+        <div>
+          {% if category == 'success' %}<i class="fa-solid fa-circle-check" style="margin-right: 0.5rem;"></i>
+          {% elif category == 'error' %}<i class="fa-solid fa-triangle-exclamation" style="margin-right: 0.5rem;"></i>
+          {% elif category == 'warning' %}<i class="fa-solid fa-circle-exclamation" style="margin-right: 0.5rem;"></i>
+          {% else %}<i class="fa-solid fa-circle-info" style="margin-right: 0.5rem;"></i>{% endif %}
+          {{ message }}
+        </div>
+        <button type="button" onclick="this.parentElement.remove()" class="alert-close-btn">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- Main Body Content Block -->
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Global SaaS Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-about">
+          <div class="footer-brand">
+            <div class="brand-icon-box" style="display: inline-flex; width: 32px; height: 32px; font-size: 1rem; margin-right: 0.5rem;">
+              <i class="fa-solid fa-chart-simple"></i>
+            </div>
+            <span>ShopScope</span>
+          </div>
+          <p class="footer-text">
+            Smart Data & E-Commerce Analytics Platform. Transform raw CSV datasets into intelligent visualizations, detect outliers, compute group aggregations, and explore live e-commerce price dynamics in Indian Rupees (₹).
+          </p>
+          <div class="footer-currency-note">
+            <i class="fa-solid fa-circle-info"></i> Prices displayed in Indian Rupees (₹) via live Open Exchange Rates API.
+          </div>
+        </div>
+
+        <div>
+          <h4 class="footer-title">Platform Modules</h4>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('csv.upload_page') }}"><i class="fa-solid fa-angle-right"></i> Smart CSV Analytics</a></li>
+            <li><a href="{{ url_for('products.product_explorer') }}"><i class="fa-solid fa-angle-right"></i> Product Explorer</a></li>
+            <li><a href="{{ url_for('compare.compare_page') }}"><i class="fa-solid fa-angle-right"></i> Multi-Product Comparison</a></li>
+            <li><a href="{{ url_for('analytics.analytics_dashboard') }}"><i class="fa-solid fa-angle-right"></i> Business Intelligence</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="footer-title">Capabilities</h4>
+          <ul class="footer-links">
+            <li><span><i class="fa-solid fa-check text-success"></i> Auto Schema Detection</span></li>
+            <li><span><i class="fa-solid fa-check text-success"></i> Dynamic Chart.js Analytics</span></li>
+            <li><span><i class="fa-solid fa-check text-success"></i> Outlier & Trend Detection</span></li>
+            <li><span><i class="fa-solid fa-check text-success"></i> INR (₹) Live Currency Engine</span></li>
+            <li><a href="{{ url_for('main.about') }}"><i class="fa-solid fa-database"></i> Architecture & Docs</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>&copy; 2026 ShopScope &middot; Smart Data & E-Commerce Analytics Platform</div>
+        <div>Built with Python Flask, MySQL, Pandas, NumPy, and Chart.js</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

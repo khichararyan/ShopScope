@@ -1,0 +1,141 @@
+Record_ID,Employee_ID,Employee_Name,Date,Department,Check_In,Check_Out,Total_Hours,Status
+ATT-1001,EMP-301,Aarav Mehta,2024-03-02,Operations,10:15:00,18:30:00,7.7,Late
+ATT-1002,EMP-302,Sneha Pillai,2024-03-02,Technology,09:00:00,13:30:00,4.5,Half Day
+ATT-1003,EMP-303,David Ross,2024-03-02,Marketing,10:15:00,18:30:00,7.7,Late
+ATT-1004,EMP-304,Fatima Zahra,2024-03-02,Support,09:05:00,18:15:00,8.5,Present
+ATT-1005,EMP-305,Chen Wei,2024-03-02,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1006,EMP-306,Priya Nair,2024-03-02,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1007,EMP-307,Vikram Sen,2024-03-02,Technology,09:00:00,13:30:00,4.5,Half Day
+ATT-1008,EMP-308,Ananya Roy,2024-03-02,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1009,EMP-309,Rajesh Kulkarni,2024-03-02,Support,,,0.0,On Leave
+ATT-1010,EMP-3010,Emily Watson,2024-03-02,Logistics,,,0.0,On Leave
+ATT-1011,EMP-301,Aarav Mehta,2024-03-03,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1012,EMP-302,Sneha Pillai,2024-03-03,Technology,10:15:00,18:30:00,7.7,Late
+ATT-1013,EMP-303,David Ross,2024-03-03,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1014,EMP-304,Fatima Zahra,2024-03-03,Support,10:15:00,18:30:00,7.7,Late
+ATT-1015,EMP-305,Chen Wei,2024-03-03,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1016,EMP-306,Priya Nair,2024-03-03,Operations,,,0.0,On Leave
+ATT-1017,EMP-307,Vikram Sen,2024-03-03,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1018,EMP-308,Ananya Roy,2024-03-03,Marketing,10:15:00,18:30:00,7.7,Late
+ATT-1019,EMP-309,Rajesh Kulkarni,2024-03-03,Support,09:00:00,13:30:00,4.5,Half Day
+ATT-1020,EMP-3010,Emily Watson,2024-03-03,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1021,EMP-301,Aarav Mehta,2024-03-04,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1022,EMP-302,Sneha Pillai,2024-03-04,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1023,EMP-303,David Ross,2024-03-04,Marketing,,,0.0,On Leave
+ATT-1024,EMP-304,Fatima Zahra,2024-03-04,Support,10:15:00,18:30:00,7.7,Late
+ATT-1025,EMP-305,Chen Wei,2024-03-04,Logistics,09:00:00,13:30:00,4.5,Half Day
+ATT-1026,EMP-306,Priya Nair,2024-03-04,Operations,09:00:00,13:30:00,4.5,Half Day
+ATT-1027,EMP-307,Vikram Sen,2024-03-04,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1028,EMP-308,Ananya Roy,2024-03-04,Marketing,09:00:00,13:30:00,4.5,Half Day
+ATT-1029,EMP-309,Rajesh Kulkarni,2024-03-04,Support,09:05:00,18:15:00,8.5,Present
+ATT-1030,EMP-3010,Emily Watson,2024-03-04,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1031,EMP-301,Aarav Mehta,2024-03-05,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1032,EMP-302,Sneha Pillai,2024-03-05,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1033,EMP-303,David Ross,2024-03-05,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1034,EMP-304,Fatima Zahra,2024-03-05,Support,10:15:00,18:30:00,7.7,Late
+ATT-1035,EMP-305,Chen Wei,2024-03-05,Logistics,10:15:00,18:30:00,7.7,Late
+ATT-1036,EMP-306,Priya Nair,2024-03-05,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1037,EMP-307,Vikram Sen,2024-03-05,Technology,10:15:00,18:30:00,7.7,Late
+ATT-1038,EMP-308,Ananya Roy,2024-03-05,Marketing,10:15:00,18:30:00,7.7,Late
+ATT-1039,EMP-309,Rajesh Kulkarni,2024-03-05,Support,10:15:00,18:30:00,7.7,Late
+ATT-1040,EMP-3010,Emily Watson,2024-03-05,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1041,EMP-301,Aarav Mehta,2024-03-06,Operations,09:00:00,13:30:00,4.5,Half Day
+ATT-1042,EMP-302,Sneha Pillai,2024-03-06,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1043,EMP-303,David Ross,2024-03-06,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1044,EMP-304,Fatima Zahra,2024-03-06,Support,10:15:00,18:30:00,7.7,Late
+ATT-1045,EMP-305,Chen Wei,2024-03-06,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1046,EMP-306,Priya Nair,2024-03-06,Operations,09:00:00,13:30:00,4.5,Half Day
+ATT-1047,EMP-307,Vikram Sen,2024-03-06,Technology,10:15:00,18:30:00,7.7,Late
+ATT-1048,EMP-308,Ananya Roy,2024-03-06,Marketing,10:15:00,18:30:00,7.7,Late
+ATT-1049,EMP-309,Rajesh Kulkarni,2024-03-06,Support,09:00:00,13:30:00,4.5,Half Day
+ATT-1050,EMP-3010,Emily Watson,2024-03-06,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1051,EMP-301,Aarav Mehta,2024-03-07,Operations,09:00:00,13:30:00,4.5,Half Day
+ATT-1052,EMP-302,Sneha Pillai,2024-03-07,Technology,,,0.0,On Leave
+ATT-1053,EMP-303,David Ross,2024-03-07,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1054,EMP-304,Fatima Zahra,2024-03-07,Support,,,0.0,On Leave
+ATT-1055,EMP-305,Chen Wei,2024-03-07,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1056,EMP-306,Priya Nair,2024-03-07,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1057,EMP-307,Vikram Sen,2024-03-07,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1058,EMP-308,Ananya Roy,2024-03-07,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1059,EMP-309,Rajesh Kulkarni,2024-03-07,Support,10:15:00,18:30:00,7.7,Late
+ATT-1060,EMP-3010,Emily Watson,2024-03-07,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1061,EMP-301,Aarav Mehta,2024-03-08,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1062,EMP-302,Sneha Pillai,2024-03-08,Technology,09:00:00,13:30:00,4.5,Half Day
+ATT-1063,EMP-303,David Ross,2024-03-08,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1064,EMP-304,Fatima Zahra,2024-03-08,Support,09:00:00,13:30:00,4.5,Half Day
+ATT-1065,EMP-305,Chen Wei,2024-03-08,Logistics,10:15:00,18:30:00,7.7,Late
+ATT-1066,EMP-306,Priya Nair,2024-03-08,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1067,EMP-307,Vikram Sen,2024-03-08,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1068,EMP-308,Ananya Roy,2024-03-08,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1069,EMP-309,Rajesh Kulkarni,2024-03-08,Support,,,0.0,On Leave
+ATT-1070,EMP-3010,Emily Watson,2024-03-08,Logistics,10:15:00,18:30:00,7.7,Late
+ATT-1071,EMP-301,Aarav Mehta,2024-03-09,Operations,,,0.0,On Leave
+ATT-1072,EMP-302,Sneha Pillai,2024-03-09,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1073,EMP-303,David Ross,2024-03-09,Marketing,10:15:00,18:30:00,7.7,Late
+ATT-1074,EMP-304,Fatima Zahra,2024-03-09,Support,09:05:00,18:15:00,8.5,Present
+ATT-1075,EMP-305,Chen Wei,2024-03-09,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1076,EMP-306,Priya Nair,2024-03-09,Operations,,,0.0,On Leave
+ATT-1077,EMP-307,Vikram Sen,2024-03-09,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1078,EMP-308,Ananya Roy,2024-03-09,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1079,EMP-309,Rajesh Kulkarni,2024-03-09,Support,09:05:00,18:15:00,8.5,Present
+ATT-1080,EMP-3010,Emily Watson,2024-03-09,Logistics,09:00:00,13:30:00,4.5,Half Day
+ATT-1081,EMP-301,Aarav Mehta,2024-03-10,Operations,,,0.0,On Leave
+ATT-1082,EMP-302,Sneha Pillai,2024-03-10,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1083,EMP-303,David Ross,2024-03-10,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1084,EMP-304,Fatima Zahra,2024-03-10,Support,,,0.0,On Leave
+ATT-1085,EMP-305,Chen Wei,2024-03-10,Logistics,,,0.0,On Leave
+ATT-1086,EMP-306,Priya Nair,2024-03-10,Operations,,,0.0,On Leave
+ATT-1087,EMP-307,Vikram Sen,2024-03-10,Technology,,,0.0,On Leave
+ATT-1088,EMP-308,Ananya Roy,2024-03-10,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1089,EMP-309,Rajesh Kulkarni,2024-03-10,Support,,,0.0,On Leave
+ATT-1090,EMP-3010,Emily Watson,2024-03-10,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1091,EMP-301,Aarav Mehta,2024-03-11,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1092,EMP-302,Sneha Pillai,2024-03-11,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1093,EMP-303,David Ross,2024-03-11,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1094,EMP-304,Fatima Zahra,2024-03-11,Support,09:05:00,18:15:00,8.5,Present
+ATT-1095,EMP-305,Chen Wei,2024-03-11,Logistics,10:15:00,18:30:00,7.7,Late
+ATT-1096,EMP-306,Priya Nair,2024-03-11,Operations,09:00:00,13:30:00,4.5,Half Day
+ATT-1097,EMP-307,Vikram Sen,2024-03-11,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1098,EMP-308,Ananya Roy,2024-03-11,Marketing,09:00:00,13:30:00,4.5,Half Day
+ATT-1099,EMP-309,Rajesh Kulkarni,2024-03-11,Support,09:00:00,13:30:00,4.5,Half Day
+ATT-1100,EMP-3010,Emily Watson,2024-03-11,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1101,EMP-301,Aarav Mehta,2024-03-12,Operations,09:00:00,13:30:00,4.5,Half Day
+ATT-1102,EMP-302,Sneha Pillai,2024-03-12,Technology,09:00:00,13:30:00,4.5,Half Day
+ATT-1103,EMP-303,David Ross,2024-03-12,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1104,EMP-304,Fatima Zahra,2024-03-12,Support,09:05:00,18:15:00,8.5,Present
+ATT-1105,EMP-305,Chen Wei,2024-03-12,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1106,EMP-306,Priya Nair,2024-03-12,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1107,EMP-307,Vikram Sen,2024-03-12,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1108,EMP-308,Ananya Roy,2024-03-12,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1109,EMP-309,Rajesh Kulkarni,2024-03-12,Support,09:05:00,18:15:00,8.5,Present
+ATT-1110,EMP-3010,Emily Watson,2024-03-12,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1111,EMP-301,Aarav Mehta,2024-03-13,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1112,EMP-302,Sneha Pillai,2024-03-13,Technology,09:05:00,18:15:00,8.5,Present
+ATT-1113,EMP-303,David Ross,2024-03-13,Marketing,,,0.0,On Leave
+ATT-1114,EMP-304,Fatima Zahra,2024-03-13,Support,,,0.0,On Leave
+ATT-1115,EMP-305,Chen Wei,2024-03-13,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1116,EMP-306,Priya Nair,2024-03-13,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1117,EMP-307,Vikram Sen,2024-03-13,Technology,09:00:00,13:30:00,4.5,Half Day
+ATT-1118,EMP-308,Ananya Roy,2024-03-13,Marketing,09:00:00,13:30:00,4.5,Half Day
+ATT-1119,EMP-309,Rajesh Kulkarni,2024-03-13,Support,09:05:00,18:15:00,8.5,Present
+ATT-1120,EMP-3010,Emily Watson,2024-03-13,Logistics,10:15:00,18:30:00,7.7,Late
+ATT-1121,EMP-301,Aarav Mehta,2024-03-14,Operations,10:15:00,18:30:00,7.7,Late
+ATT-1122,EMP-302,Sneha Pillai,2024-03-14,Technology,10:15:00,18:30:00,7.7,Late
+ATT-1123,EMP-303,David Ross,2024-03-14,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1124,EMP-304,Fatima Zahra,2024-03-14,Support,,,0.0,On Leave
+ATT-1125,EMP-305,Chen Wei,2024-03-14,Logistics,09:00:00,13:30:00,4.5,Half Day
+ATT-1126,EMP-306,Priya Nair,2024-03-14,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1127,EMP-307,Vikram Sen,2024-03-14,Technology,09:00:00,13:30:00,4.5,Half Day
+ATT-1128,EMP-308,Ananya Roy,2024-03-14,Marketing,10:15:00,18:30:00,7.7,Late
+ATT-1129,EMP-309,Rajesh Kulkarni,2024-03-14,Support,10:15:00,18:30:00,7.7,Late
+ATT-1130,EMP-3010,Emily Watson,2024-03-14,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1131,EMP-301,Aarav Mehta,2024-03-15,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1132,EMP-302,Sneha Pillai,2024-03-15,Technology,10:15:00,18:30:00,7.7,Late
+ATT-1133,EMP-303,David Ross,2024-03-15,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1134,EMP-304,Fatima Zahra,2024-03-15,Support,09:00:00,13:30:00,4.5,Half Day
+ATT-1135,EMP-305,Chen Wei,2024-03-15,Logistics,09:05:00,18:15:00,8.5,Present
+ATT-1136,EMP-306,Priya Nair,2024-03-15,Operations,09:05:00,18:15:00,8.5,Present
+ATT-1137,EMP-307,Vikram Sen,2024-03-15,Technology,10:15:00,18:30:00,7.7,Late
+ATT-1138,EMP-308,Ananya Roy,2024-03-15,Marketing,09:05:00,18:15:00,8.5,Present
+ATT-1139,EMP-309,Rajesh Kulkarni,2024-03-15,Support,09:05:00,18:15:00,8.5,Present
+ATT-1140,EMP-3010,Emily Watson,2024-03-15,Logistics,,,0.0,On Leave

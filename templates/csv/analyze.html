@@ -1,0 +1,305 @@
+{% extends 'base.html' %}
+
+{% block title %}Dataset Analysis &amp; Statistics - {{ dataset.original_name }} - ShopScope{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 2.5rem 1.5rem 5rem;">
+  <!-- Header Bar -->
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
+        <span class="badge badge-primary" style="font-size: 0.8rem; padding: 0.25rem 0.65rem;">
+          <i class="{{ profile.domain.icon }}"></i> {{ profile.domain.domain }}
+        </span>
+        <span class="badge col-badge-num" style="font-size: 0.8rem; padding: 0.25rem 0.65rem;">
+          {{ profile.total_rows }} Rows &bull; {{ profile.total_columns }} Columns
+        </span>
+        <span class="badge col-badge-cat" style="font-size: 0.8rem; padding: 0.25rem 0.65rem;">
+          Health: {{ profile.health_score }}%
+        </span>
+      </div>
+      <h1 style="font-size: 2.1rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.25rem; line-height: 1.2;">
+        {{ dataset.original_name }}
+      </h1>
+      <p style="color: var(--text-muted); font-size: 0.95rem;">
+        Interactive statistical modeling, IQR outlier detection, automated business insights, and visual discovery.
+      </p>
+    </div>
+
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <a href="/csv-analytics/" class="btn btn-secondary btn-sm" title="Upload another CSV file">
+        <i class="fa-solid fa-arrow-left"></i> Change Dataset
+      </a>
+      <a href="/csv-analytics/explorer" class="btn btn-secondary btn-sm" title="Search, filter, paginate, and compare date ranges">
+        <i class="fa-solid fa-table"></i> Data Explorer
+      </a>
+      <a href="/csv-analytics/reports/export-summary-csv" class="btn btn-secondary btn-sm" title="Download statistics summary as CSV">
+        <i class="fa-solid fa-file-csv"></i> Summary CSV
+      </a>
+      <a href="/csv-analytics/reports/export-pdf" class="btn btn-primary btn-sm" id="btnExportPdf" title="Download professional Executive PDF Report">
+        <i class="fa-solid fa-file-pdf"></i> Executive PDF Report
+      </a>
+    </div>
+  </div>
+
+  <!-- Domain KPIs Section -->
+  <div id="kpiContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; margin-bottom: 2.5rem;">
+    <!-- Populated asynchronously by csv_analysis_studio.js -->
+    <div class="card" style="padding: 1.5rem; text-align: center; color: var(--text-muted);">
+      <i class="fa-solid fa-spinner fa-spin"></i> Loading KPIs...
+    </div>
+  </div>
+
+  <!-- Automated Executive Insights Accordion/Card -->
+  <div class="card" style="margin-bottom: 2.5rem; border-top: 4px solid var(--primary);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--primary);"></i> Automated Executive Data Findings
+      </h3>
+      <span style="font-size: 0.8rem; color: var(--text-muted);">Powered by ShopScope Intelligence</span>
+    </div>
+    <div id="insightsContainer">
+      <div style="padding: 1.5rem; text-align: center; color: var(--text-muted);">
+        <i class="fa-solid fa-spinner fa-spin"></i> Synthesizing dataset patterns and anomalies...
+      </div>
+    </div>
+  </div>
+
+  <!-- Analysis Studio Navigation Tabs -->
+  <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border); margin-bottom: 2rem; overflow-x: auto; padding-bottom: 0.25rem;">
+    <button type="button" class="btn btn-secondary btn-sm studio-tab-btn active" data-tab="tabVisualizer" style="display: flex; align-items: center; gap: 0.5rem;">
+      <i class="fa-solid fa-chart-simple"></i> Interactive Visualizer
+    </button>
+    <button type="button" class="btn btn-secondary btn-sm studio-tab-btn" data-tab="tabStats" style="display: flex; align-items: center; gap: 0.5rem;">
+      <i class="fa-solid fa-calculator"></i> Descriptive Statistics &amp; Outliers
+    </button>
+    <button type="button" class="btn btn-secondary btn-sm studio-tab-btn" data-tab="tabCorrelations" style="display: flex; align-items: center; gap: 0.5rem;">
+      <i class="fa-solid fa-link"></i> Correlation Explorer
+    </button>
+    <button type="button" class="btn btn-secondary btn-sm studio-tab-btn" data-tab="tabGroupby" style="display: flex; align-items: center; gap: 0.5rem;">
+      <i class="fa-solid fa-layer-group"></i> Group-by Aggregator
+    </button>
+  </div>
+
+  <!-- TAB 1: Interactive Visualizer (Chart.js) -->
+  <div class="studio-tab-pane" id="tabVisualizer" style="display: block;">
+    <div class="card">
+      <!-- Visualizer Controls Bar -->
+      <div style="background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: flex-end;">
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Chart Type
+            </label>
+            <select id="chartType" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              <option value="bar">Bar Chart</option>
+              <option value="line">Line Chart (Trend)</option>
+              <option value="doughnut">Doughnut Chart</option>
+              <option value="scatter">Scatter Plot (Correlation)</option>
+            </select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Category / X-Axis
+            </label>
+            <select id="chartGroupBy" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Metric / Y-Axis
+            </label>
+            <select id="chartMetric" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Aggregation
+            </label>
+            <select id="chartAgg" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              <option value="sum">Sum</option>
+              <option value="mean">Average (Mean)</option>
+              <option value="count">Count (Frequency)</option>
+              <option value="min">Minimum</option>
+              <option value="max">Maximum</option>
+            </select>
+          </div>
+
+          <div id="chartSecondaryWrap" style="display: none;">
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Secondary Metric (Y2)
+            </label>
+            <select id="chartSecondary" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="btnUpdateChart" class="btn btn-primary" style="flex: 1; padding: 0.55rem 1rem;">
+              <i class="fa-solid fa-arrows-rotate"></i> Update
+            </button>
+            <button id="btnDownloadChart" class="btn btn-secondary" title="Download Chart as PNG">
+              <i class="fa-solid fa-camera"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart Canvas Container -->
+      <div style="position: relative; height: 420px; width: 100%;">
+        <canvas id="analyticsChartCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Descriptive Statistics & Outliers -->
+  <div class="studio-tab-pane" id="tabStats" style="display: none;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">
+          Descriptive Statistics &amp; IQR Outlier Diagnostics
+        </h3>
+        <p style="font-size: 0.85rem; color: var(--text-muted);">
+          Comprehensive calculation of Mean, Median, Mode, Std Dev, IQR Boundaries, and Skewness.
+        </p>
+      </div>
+      <div style="min-width: 250px;">
+        <select id="statColumnSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+      </div>
+    </div>
+
+    <div id="statisticsDisplayArea">
+      <div style="text-align: center; padding: 3rem; color: var(--text-muted);">
+        <i class="fa-solid fa-spinner fa-spin"></i> Calculating statistics...
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Correlation Explorer -->
+  <div class="studio-tab-pane" id="tabCorrelations" style="display: none;">
+    <div class="card">
+      <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.35rem;">
+        Pearson Correlation Matrix
+      </h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+        Values range from -1.0 (perfect inverse relationship) to +1.0 (perfect direct relationship).
+      </p>
+
+      <div id="correlationContainer">
+        <div style="text-align: center; padding: 3rem; color: var(--text-muted);">
+          <i class="fa-solid fa-spinner fa-spin"></i> Computing pairwise correlations...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: Group-by Aggregator -->
+  <div class="studio-tab-pane" id="tabGroupby" style="display: none;">
+    <div class="card">
+      <div style="background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: flex-end;">
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Group By Attribute
+            </label>
+            <select id="aggGroupSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Value Metric
+            </label>
+            <select id="aggValueSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+          </div>
+
+          <div>
+            <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
+              Aggregation Function
+            </label>
+            <select id="aggFuncSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              <option value="sum">Sum</option>
+              <option value="mean">Average (Mean)</option>
+              <option value="count">Count</option>
+              <option value="min">Minimum</option>
+              <option value="max">Maximum</option>
+              <option value="std">Standard Deviation</option>
+            </select>
+          </div>
+
+          <div>
+            <button id="btnRunAgg" class="btn btn-primary" style="width: 100%; padding: 0.55rem 1rem;">
+              <i class="fa-solid fa-filter"></i> Run Aggregation
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="data-preview-table-container">
+        <table class="data-preview-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th id="aggTableHeaderMetric">Value</th>
+              <th>Share (%)</th>
+            </tr>
+          </thead>
+          <tbody id="aggTableBody">
+            <tr>
+              <td colspan="3" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                Select columns above and click "Run Aggregation".
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/static/js/csv_analysis_studio.js"></script>
+
+<script>
+// Aggregator tab handler
+document.addEventListener('DOMContentLoaded', () => {
+  const btnRunAgg = document.getElementById('btnRunAgg');
+  if (btnRunAgg) {
+    btnRunAgg.addEventListener('click', runAggregator);
+  }
+
+  function runAggregator() {
+    const groupCol = document.getElementById('aggGroupSelect').value;
+    const valCol = document.getElementById('aggValueSelect').value;
+    const aggFunc = document.getElementById('aggFuncSelect').value;
+
+    const tbody = document.getElementById('aggTableBody');
+    const metricHeader = document.getElementById('aggTableHeaderMetric');
+    metricHeader.textContent = `${aggFunc.toUpperCase()} of ${valCol}`;
+    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding: 1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Calculating...</td></tr>';
+
+    fetch('/csv-analytics/api/groupby', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group_by: groupCol, value: valCol, agg_func: aggFunc })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.data && data.data.results) {
+          tbody.innerHTML = data.data.results.map(row => `
+            <tr>
+              <td style="font-weight: 600;">${row.category}</td>
+              <td>${row.value.toLocaleString()}</td>
+              <td>${row.percentage !== null ? row.percentage + '%' : '-'}</td>
+            </tr>
+          `).join('');
+        } else {
+          tbody.innerHTML = `<tr><td colspan="3" style="color:var(--danger); padding:1rem;">${data.error || 'Failed to aggregate'}</td></tr>`;
+        }
+      })
+      .catch(err => {
+        tbody.innerHTML = '<tr><td colspan="3" style="color:var(--danger); padding:1rem;">Network error</td></tr>';
+      });
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}ShopScope - College DBMS Architecture & Implementation{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 3rem 1.5rem 5rem;">
+  
+  <div style="max-width: 900px; margin: 0 auto;">
+    <div style="margin-bottom: 2.5rem;">
+      <span class="badge badge-primary" style="margin-bottom: 0.5rem;">College DBMS Micro Project</span>
+      <h1 style="font-size: 2.5rem; font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">
+        ShopScope System Architecture & DBMS Concepts
+      </h1>
+      <p style="color: var(--text-muted); font-size: 1.1rem; line-height: 1.6;">
+        ShopScope is designed to model an industrial-grade e-commerce product and price analytics engine. It rigorously applies foundational and advanced Database Management System (DBMS) principles.
+      </p>
+    </div>
+
+    <!-- Tech Stack Summary -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin-bottom: 2.5rem;">
+      <h2 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 1.25rem;">Technology Stack Matrix</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem;">
+        <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md);">
+          <strong style="display: block; color: var(--primary); font-size: 0.85rem; text-transform: uppercase;">Frontend</strong>
+          <span style="font-size: 1rem; font-weight: 600;">HTML5, Modern CSS3, JavaScript</span>
+        </div>
+        <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md);">
+          <strong style="display: block; color: var(--primary); font-size: 0.85rem; text-transform: uppercase;">Backend</strong>
+          <span style="font-size: 1rem; font-weight: 600;">Python Flask 3.1 (Blueprints)</span>
+        </div>
+        <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md);">
+          <strong style="display: block; color: var(--primary); font-size: 0.85rem; text-transform: uppercase;">Database</strong>
+          <span style="font-size: 1rem; font-weight: 600;">MySQL (InnoDB, 3NF Normalization)</span>
+        </div>
+        <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md);">
+          <strong style="display: block; color: var(--primary); font-size: 0.85rem; text-transform: uppercase;">Data Pipeline</strong>
+          <span style="font-size: 1rem; font-weight: 600;">Python Requests (Fake Store API ETL)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Database Schema Entities -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin-bottom: 2.5rem;">
+      <h2 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 1.25rem;">Relational Database Design (3NF)</h2>
+      <ul style="list-style: none; display: flex; flex-direction: column; gap: 1rem;">
+        <li style="border-left: 3px solid var(--primary); padding-left: 1rem;">
+          <strong style="color: var(--text-main);">categories</strong> (category_id [PK], name [UNIQUE], slug [UNIQUE], description)
+          <div style="font-size: 0.85rem; color: var(--text-muted);">Eliminates category redundancy across product rows (2NF/3NF).</div>
+        </li>
+        <li style="border-left: 3px solid var(--primary); padding-left: 1rem;">
+          <strong style="color: var(--text-main);">products</strong> (product_id [PK], category_id [FK], title, current_price, stock_quantity, rating_rate...)
+          <div style="font-size: 0.85rem; color: var(--text-muted);">Enforces CHECK constraints (`current_price >= 0`, `stock_quantity >= 0`) and foreign key integrity.</div>
+        </li>
+        <li style="border-left: 3px solid var(--primary); padding-left: 1rem;">
+          <strong style="color: var(--text-main);">price_history</strong> (history_id [PK], product_id [FK], old_price, new_price, price_change...)
+          <div style="font-size: 0.85rem; color: var(--text-muted);">Audit trail capturing every historical price revision automatically managed via database triggers.</div>
+        </li>
+        <li style="border-left: 3px solid var(--primary); padding-left: 1rem;">
+          <strong style="color: var(--text-main);">customers</strong> (customer_id [PK], full_name, email [UNIQUE], password_hash, role...)
+          <div style="font-size: 0.85rem; color: var(--text-muted);">Manages system users and administrators with secure password hashing.</div>
+        </li>
+        <li style="border-left: 3px solid var(--primary); padding-left: 1rem;">
+          <strong style="color: var(--text-main);">orders</strong> &amp; <strong style="color: var(--text-main);">order_items</strong> (order_id [PK], customer_id [FK]...)
+          <div style="font-size: 0.85rem; color: var(--text-muted);">Master-Detail relationship modeling simulated order placements with snapshot prices.</div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Active Triggers & Views -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <h2 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 1.25rem;">Active Triggers &amp; Views</h2>
+      <div style="display: flex; flex-direction: column; gap: 1rem; font-size: 0.95rem;">
+        <div>
+          <strong style="color: var(--primary);">trg_after_product_price_update (AFTER UPDATE ON products)</strong>
+          <p style="color: var(--text-muted); font-size: 0.85rem;">Automatically logs `OLD.current_price` and `NEW.current_price` to `price_history` whenever price changes.</p>
+        </div>
+        <div>
+          <strong style="color: var(--primary);">trg_after_order_item_insert (AFTER INSERT ON order_items)</strong>
+          <p style="color: var(--text-muted); font-size: 0.85rem;">Automatically decrements product inventory stock atomically upon purchase.</p>
+        </div>
+        <div>
+          <strong style="color: var(--primary);">Analytical Views (vw_category_sales, vw_product_analytics)</strong>
+          <p style="color: var(--text-muted); font-size: 0.85rem;">Abstracts complex aggregations and joins to supply high-speed reporting queries to Flask controllers.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

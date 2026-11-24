@@ -1,0 +1,424 @@
+{% extends 'base.html' %}
+
+{% block title %}ShopScope - Business Intelligence & Price Analytics Dashboard{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 2.5rem 1.5rem 5rem;">
+
+  <!-- Header -->
+  <div class="section-header" style="margin-bottom: 2rem;">
+    <div>
+      <span class="badge badge-primary" style="margin-bottom: 0.5rem;"><i class="fa-solid fa-chart-pie"></i> Business Intelligence</span>
+      <h1 class="section-title">Analytics &amp; Price Dashboard</h1>
+      <p class="section-desc">Real-time aggregations queried from MySQL views and relational tables</p>
+    </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+      <span class="badge badge-info" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">
+        <i class="fa-solid fa-database"></i> Live MySQL Engine
+      </span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="window.location.reload()">
+        <i class="fa-solid fa-rotate-right"></i> Refresh Data
+      </button>
+    </div>
+  </div>
+
+  <!-- Simulated Notice Banner -->
+  <div style="background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: var(--radius-sm); padding: 0.85rem 1.25rem; font-size: 0.85rem; color: #1e40af; margin-bottom: 2rem;">
+    <strong><i class="fa-solid fa-circle-info"></i> Academic DBMS Analytics Notice:</strong>
+    All customer purchases, order volumes, and financial figures reflect <em>simulated demonstration data</em> recorded in MySQL. All revenue metrics strictly exclude <code>CANCELLED</code> orders. Price calculations reflect authentic Fake Store API catalog items.
+  </div>
+
+  <!-- Summary Cards Grid (6 Responsive KPI Cards) -->
+  <div class="kpi-grid">
+    <!-- 1. Total Products -->
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #eef2ff; color: #4f46e5;">
+        <i class="fa-solid fa-boxes-stacked"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" id="cardTotalProducts">{{ summary.total_products }}</div>
+        <div class="stat-label">Total Products</div>
+      </div>
+    </div>
+
+    <!-- 2. Total Categories -->
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">
+        <i class="fa-solid fa-layer-group"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" id="cardTotalCategories">{{ summary.total_categories }}</div>
+        <div class="stat-label">Categories</div>
+      </div>
+    </div>
+
+    <!-- 3. Total Customers -->
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">
+        <i class="fa-solid fa-users"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" id="cardTotalCustomers">{{ summary.total_customers }}</div>
+        <div class="stat-label">Customers</div>
+      </div>
+    </div>
+
+    <!-- 4. Total Orders -->
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+        <i class="fa-solid fa-receipt"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" id="cardTotalOrders">{{ summary.total_orders }}</div>
+        <div class="stat-label">Total Orders</div>
+      </div>
+    </div>
+
+    <!-- 5. Total Simulated Revenue -->
+    <div class="stat-card" style="border-left: 4px solid #10b981;">
+      <div class="stat-icon" style="background: #ecfdf5; color: #059669;">
+        <i class="fa-solid fa-wallet"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" style="color: #047857;" id="cardTotalRevenue">
+          {{ summary.total_revenue|currency }}
+        </div>
+        <div class="stat-label">Simulated Revenue (INR)</div>
+      </div>
+    </div>
+
+    <!-- 6. Average Product Price -->
+    <div class="stat-card" style="border-left: 4px solid #9333ea;">
+      <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">
+        <i class="fa-solid fa-tag"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" style="color: #6b21a8;" id="cardAvgPrice">
+          {{ summary.avg_product_price|currency }}
+        </div>
+        <div class="stat-label" title="Avg Product Price">Average Product Price (INR)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts Row 1: Revenue Over Time & Category Sales -->
+  <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem; margin-bottom: 2rem;">
+    
+    <!-- Chart 1: Revenue Over Time -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 800; color: var(--text-main);">
+            <i class="fa-solid fa-chart-line" style="color: var(--primary);"></i> Revenue Over Time
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">
+            Grouped by date (Excludes CANCELLED orders) &middot; <code>SUM(total_amount)</code>
+          </p>
+        </div>
+      </div>
+      <div style="position: relative; height: 280px; width: 100%;">
+        <canvas id="revenueTimeChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Chart 2: Category Sales Distribution -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 800; color: var(--text-main);">
+            <i class="fa-solid fa-chart-pie" style="color: #0ea5e9;"></i> Sales by Category
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">
+            Revenue distribution across normalized categories
+          </p>
+        </div>
+      </div>
+      <div style="position: relative; height: 280px; width: 100%;">
+        <canvas id="categorySalesChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Charts Row 2: Top Best-Selling Products, Price Distribution & Order Statuses -->
+  <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; margin-bottom: 3rem;">
+    
+    <!-- Chart 3: Top 5 Best-Selling Products -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem;">
+        <i class="fa-solid fa-trophy" style="color: #f59e0b;"></i> Top 5 Best-Sellers
+      </h3>
+      <p style="font-size: 0.785rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+        Ranked by units ordered &middot; <code>HAVING total_units_sold > 0</code>
+      </p>
+      <div style="position: relative; height: 260px; width: 100%;">
+        <canvas id="topProductsChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Chart 4: Product Price Distribution -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem;">
+        <i class="fa-solid fa-chart-simple" style="color: #10b981;"></i> Price Brackets
+      </h3>
+      <p style="font-size: 0.785rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+        Catalog distribution &middot; Subquery with <code>CASE</code> &amp; <code>COUNT(*)</code>
+      </p>
+      <div style="position: relative; height: 260px; width: 100%;">
+        <canvas id="priceDistChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Chart 5: Order Status Distribution -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.35rem;">
+        <i class="fa-solid fa-cubes-stacked" style="color: #6366f1;"></i> Order Statuses
+      </h3>
+      <p style="font-size: 0.785rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+        Breakdown by status &middot; <code>GROUP BY status</code>
+      </p>
+      <div style="position: relative; height: 260px; width: 100%;">
+        <canvas id="orderStatusChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DBMS Evaluator Technical Showcase -->
+  <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+    <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.5rem;">
+      <i class="fa-solid fa-database" style="color: var(--primary);"></i> SQL Analytics Query Architecture
+    </h3>
+    <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.5rem; line-height: 1.6;">
+      This dashboard highlights essential SQL aggregation operations evaluated in university DBMS curricula:
+    </p>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; font-size: 0.85rem;">
+      <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md); border-left: 3px solid var(--primary);">
+        <strong style="color: var(--text-main);">JOINs &amp; Multi-Table Aggregation</strong>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">
+          Connects <code>categories</code>, <code>products</code>, <code>order_items</code>, and <code>orders</code> with referential integrity.
+        </p>
+      </div>
+      <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md); border-left: 3px solid #0ea5e9;">
+        <strong style="color: var(--text-main);">GROUP BY &amp; HAVING</strong>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">
+          Aggregates metrics by category and filters active products using <code>HAVING total_units_sold > 0</code>.
+        </p>
+      </div>
+      <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md); border-left: 3px solid #10b981;">
+        <strong style="color: var(--text-main);">Aggregate Functions (COUNT, SUM, AVG, MIN, MAX)</strong>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">
+          Calculates total revenue, average catalog price, unit quantities, and price bracket bounds.
+        </p>
+      </div>
+      <div style="padding: 1rem; background: var(--bg-body); border-radius: var(--radius-md); border-left: 3px solid #f59e0b;">
+        <strong style="color: var(--text-main);">Subqueries &amp; Views</strong>
+        <p style="color: var(--text-muted); margin-top: 0.25rem;">
+          Utilizes MySQL views (<code>vw_category_sales</code>, <code>vw_monthly_order_trends</code>) and nested bracket subqueries.
+        </p>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const chartColors = {
+    primary: '#4f46e5',
+    primaryLight: 'rgba(79, 70, 229, 0.15)',
+    blue: '#0ea5e9',
+    green: '#10b981',
+    amber: '#f59e0b',
+    purple: '#8b5cf6',
+    rose: '#f43f5e',
+    slate: '#64748b'
+  };
+
+  const palette = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+
+  // 1. Chart: Revenue Over Time
+  try {
+    const res = await fetch('/api/analytics/revenue-over-time');
+    const data = await res.json();
+    const ctx = document.getElementById('revenueTimeChart');
+    if (ctx && data.labels.length > 0) {
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: 'Revenue (₹ INR)',
+            data: data.revenues_inr || data.revenues,
+            borderColor: chartColors.primary,
+            backgroundColor: chartColors.primaryLight,
+            fill: true,
+            tension: 0.3,
+            borderWidth: 2.5,
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) {
+                  return `Revenue: ₹${Number(ctx.parsed.y).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: v => '₹' + Number(v).toLocaleString('en-IN') }
+            }
+          }
+        }
+      });
+    } else if (ctx) {
+      ctx.parentElement.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;color:#94a3b8;font-size:0.9rem;">No completed order revenue yet</div>';
+    }
+  } catch (err) {
+    console.error('Revenue chart error:', err);
+  }
+
+  // 2. Chart: Category Sales
+  try {
+    const res = await fetch('/api/analytics/category-sales');
+    const data = await res.json();
+    const ctx = document.getElementById('categorySalesChart');
+    if (ctx) {
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            data: data.revenues,
+            backgroundColor: palette,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) { return `${ctx.label}: ₹${Number(ctx.parsed).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`; }
+              }
+            }
+          }
+        }
+      });
+    }
+  } catch (err) {
+    console.error('Category sales chart error:', err);
+  }
+
+  // 3. Chart: Top 5 Best-Selling Products
+  try {
+    const res = await fetch('/api/analytics/top-products');
+    const data = await res.json();
+    const ctx = document.getElementById('topProductsChart');
+    if (ctx) {
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: 'Units Sold',
+            data: data.units,
+            backgroundColor: '#f59e0b',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+  } catch (err) {
+    console.error('Top products chart error:', err);
+  }
+
+  // 4. Chart: Price Brackets Distribution
+  try {
+    const res = await fetch('/api/analytics/price-distribution');
+    const data = await res.json();
+    const ctx = document.getElementById('priceDistChart');
+    if (ctx) {
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: 'Products',
+            data: data.counts,
+            backgroundColor: '#10b981',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+  } catch (err) {
+    console.error('Price distribution chart error:', err);
+  }
+
+  // 5. Chart: Order Status Distribution
+  try {
+    const res = await fetch('/api/analytics/order-status');
+    const data = await res.json();
+    const ctx = document.getElementById('orderStatusChart');
+    if (ctx && data.labels.length > 0) {
+      new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            data: data.counts,
+            backgroundColor: ['#6366f1', '#10b981', '#0ea5e9', '#f59e0b', '#ef4444'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    } else if (ctx) {
+      ctx.parentElement.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;color:#94a3b8;font-size:0.9rem;">No orders placed yet</div>';
+    }
+  } catch (err) {
+    console.error('Order status chart error:', err);
+  }
+});
+</script>
+{% endblock %}

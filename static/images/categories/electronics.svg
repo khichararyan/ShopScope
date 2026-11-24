@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <rect width="200" height="200" fill="#f8fafc" rx="8"/>
+  <g fill="none" stroke="#4f46e5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="50" y="50" width="100" height="90" rx="8" fill="#eef2ff"/>
+    <circle cx="100" cy="95" r="18" stroke="#818cf8" stroke-width="3" fill="#ffffff"/>
+    <line x1="100" y1="35" x2="100" y2="50"/>
+    <line x1="100" y1="140" x2="100" y2="155"/>
+    <line x1="35" y1="95" x2="50" y2="95"/>
+    <line x1="150" y1="95" x2="165" y2="95"/>
+  </g>
+  <text x="100" y="178" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#4f46e5" text-anchor="middle">Electronics</text>
+</svg>

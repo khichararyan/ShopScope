@@ -1,0 +1,724 @@
+{% extends 'base.html' %}
+
+{% block title %}ShopScope - Admin Control Panel{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 2.5rem 1.5rem 5rem;">
+
+  <!-- Admin Header -->
+  <div class="section-header" style="margin-bottom: 2rem;">
+    <div>
+      <span class="badge badge-warning" style="background: #f3e8ff; color: #7e22ce; margin-bottom: 0.5rem;">
+        <i class="fa-solid fa-shield-halved"></i> Administrator Console
+      </span>
+      <h1 class="section-title">Admin Management Dashboard</h1>
+      <p class="section-desc">Full catalog CRUD, category management, order progression, and Fake Store API synchronization</p>
+    </div>
+    <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+      <form method="POST" action="{{ url_for('admin.sync_fake_store_api') }}" style="display: inline;">
+        <button type="submit" class="btn btn-outline btn-sm">
+          <i class="fa-solid fa-arrows-rotate"></i> Sync Fake Store API
+        </button>
+      </form>
+      <a href="{{ url_for('analytics.analytics_dashboard') }}" class="btn btn-secondary btn-sm">
+        <i class="fa-solid fa-chart-pie"></i> View Analytics
+      </a>
+    </div>
+  </div>
+
+  <!-- Admin KPI Cards -->
+  <div class="kpi-grid">
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #eef2ff; color: #4f46e5;">
+        <i class="fa-solid fa-boxes-stacked"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value">{{ stats.total_products }}</div>
+        <div class="stat-label">Catalog Products</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">
+        <i class="fa-solid fa-layer-group"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value">{{ stats.total_categories }}</div>
+        <div class="stat-label">Active Categories</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">
+        <i class="fa-solid fa-users"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value">{{ stats.total_customers }}</div>
+        <div class="stat-label">Simulated Customers</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+        <i class="fa-solid fa-receipt"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value">{{ stats.total_orders }}</div>
+        <div class="stat-label">Total Orders</div>
+      </div>
+    </div>
+
+    <div class="stat-card" style="border-left: 4px solid var(--primary);">
+      <div class="stat-icon" style="background: #f1f5f9; color: var(--text-muted); font-size: 1.2rem;">
+        <i class="fa-solid fa-clock"></i>
+      </div>
+      <div class="stat-info">
+        <div class="stat-value" style="font-size: 0.95rem; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="{{ stats.last_sync }}">
+          {{ stats.last_sync }}
+        </div>
+        <div class="stat-label">Last API Sync</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border); margin-bottom: 2rem; flex-wrap: wrap;">
+    <a href="{{ url_for('admin.admin_dashboard', tab='products') }}"
+       class="btn btn-sm {% if active_tab == 'products' %}btn-primary{% else %}btn-secondary{% endif %}"
+       style="border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 0.65rem 1.25rem;">
+      <i class="fa-solid fa-boxes-stacked"></i> Products ({{ products|length }})
+    </a>
+    <a href="{{ url_for('admin.admin_dashboard', tab='categories') }}"
+       class="btn btn-sm {% if active_tab == 'categories' %}btn-primary{% else %}btn-secondary{% endif %}"
+       style="border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 0.65rem 1.25rem;">
+      <i class="fa-solid fa-layer-group"></i> Categories ({{ categories|length }})
+    </a>
+    <a href="{{ url_for('admin.admin_dashboard', tab='orders') }}"
+       class="btn btn-sm {% if active_tab == 'orders' %}btn-primary{% else %}btn-secondary{% endif %}"
+       style="border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 0.65rem 1.25rem;">
+      <i class="fa-solid fa-receipt"></i> Orders ({{ orders|length }})
+    </a>
+    <a href="{{ url_for('admin.admin_dashboard', tab='customers') }}"
+       class="btn btn-sm {% if active_tab == 'customers' %}btn-primary{% else %}btn-secondary{% endif %}"
+       style="border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 0.65rem 1.25rem;">
+      <i class="fa-solid fa-users"></i> Customers ({{ customers|length }})
+    </a>
+    <a href="{{ url_for('admin.admin_dashboard', tab='sync') }}"
+       class="btn btn-sm {% if active_tab == 'sync' %}btn-primary{% else %}btn-secondary{% endif %}"
+       style="border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 0.65rem 1.25rem;">
+      <i class="fa-solid fa-cloud-arrow-down"></i> API Synchronization
+    </a>
+    <a href="{{ url_for('admin.admin_dashboard', tab='integrations') }}"
+       class="btn btn-sm {% if active_tab == 'integrations' %}btn-primary{% else %}btn-secondary{% endif %}"
+       style="border-radius: var(--radius-sm) var(--radius-sm) 0 0; padding: 0.65rem 1.25rem;">
+      <i class="fa-solid fa-network-wired"></i> Retailer Integrations ({{ retailer_diagnostics|length }})
+    </a>
+  </div>
+
+  <!-- TAB 1: Products Management -->
+  {% if active_tab == 'products' %}
+  <section>
+    <!-- Add Product Form Card -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); margin-bottom: 2rem;">
+      <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">
+        <i class="fa-solid fa-plus" style="color: var(--primary);"></i> Add New Catalog Product
+      </h3>
+      <form method="POST" action="{{ url_for('admin.add_product') }}" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; align-items: flex-end;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Product Title *</label>
+          <input type="text" name="title" class="search-input" placeholder="e.g. Wireless Noise-Cancelling Headphones" required>
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Category *</label>
+          <select name="category_id" class="search-input" required>
+            {% for cat in categories %}
+            <option value="{{ cat.category_id }}">{{ cat.name|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Price (INR / ₹) *</label>
+          <input type="number" step="0.01" min="0.01" name="current_price" class="search-input" placeholder="₹4,999.00" required>
+        </div>
+        <div style="grid-column: 1 / -2;">
+          <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Description</label>
+          <input type="text" name="description" class="search-input" placeholder="Brief technical specifications and product highlights...">
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.65rem 1rem;">
+            <i class="fa-solid fa-check"></i> Save Product
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Product Directory Table -->
+    <div style="background: #ffffff; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 800px; font-size: 0.875rem;">
+        <thead>
+          <tr style="background: #f8fafc; border-bottom: 1px solid var(--border); text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">
+            <th style="padding: 1rem 1.25rem;">ID</th>
+            <th style="padding: 1rem;">Product</th>
+            <th style="padding: 1rem;">Category</th>
+            <th style="padding: 1rem; text-align: right;">Price</th>
+            <th style="padding: 1rem; text-align: center;">Price Revision (Trigger)</th>
+            <th style="padding: 1rem; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 1rem 1.25rem; font-weight: 700; color: var(--text-muted);">#{{ p.product_id }}</td>
+            <td style="padding: 1rem;">
+              <div style="display: flex; gap: 0.75rem; align-items: center;">
+                <img src="{{ p.image_url or p.fallback_image or '/static/images/placeholder.svg' }}" 
+                     alt="{{ p.title }}" 
+                     loading="lazy"
+                     onerror="window.handleImageError(this, '{{ p.category_name or '' }}')"
+                     style="width: 40px; height: 40px; object-fit: contain; flex-shrink: 0;">
+                <div>
+                  <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="font-weight: 700; color: var(--text-main);" title="{{ p.title }}">
+                    {{ p.title[:45] }}{% if p.title|length > 45 %}...{% endif %}
+                  </a>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);">Rating: {{ p.rating_rate|round(1) }} ★ ({{ p.rating_count }})</div>
+                </div>
+              </div>
+            </td>
+            <td style="padding: 1rem;">
+              <span class="badge badge-primary" style="text-transform: capitalize;">{{ p.category_name }}</span>
+            </td>
+            <td style="padding: 1rem; text-align: right; font-weight: 800; color: var(--primary);">
+              {{ p.current_price|currency }}
+            </td>
+            <!-- Price update trigger form -->
+            <td style="padding: 1rem; text-align: center;">
+              <form method="POST" action="{{ url_for('admin.update_product_price', product_id=p.product_id) }}" style="display: inline-flex; gap: 0.35rem; align-items: center;">
+                <input type="number" step="0.01" min="0.01" name="new_price" placeholder="New ₹" style="width: 90px; padding: 0.3rem 0.5rem; font-size: 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm);" required>
+                <button type="submit" class="btn btn-sm btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" title="Execute Trigger Update">
+                  Update
+                </button>
+              </form>
+            </td>
+            <!-- Actions -->
+            <td style="padding: 1rem; text-align: center;">
+              <form method="POST" action="{{ url_for('admin.delete_product', product_id=p.product_id) }}" onsubmit="return confirm('Delete product #{{ p.product_id }}?');" style="display: inline;">
+                <button type="submit" class="btn btn-sm" style="background: none; border: 1px solid #fecaca; color: #b91c1c; padding: 0.3rem 0.6rem; font-size: 0.75rem;" title="Delete Product">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- TAB 2: Categories Management -->
+  {% if active_tab == 'categories' %}
+  <section>
+    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; align-items: start;">
+      <!-- Add Category Form -->
+      <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+        <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">
+          <i class="fa-solid fa-plus" style="color: var(--primary);"></i> Add Category
+        </h3>
+        <form method="POST" action="{{ url_for('admin.add_category') }}">
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Category Name *</label>
+            <input type="text" name="name" class="search-input" placeholder="e.g. Home Appliances" required>
+          </div>
+          <div style="margin-bottom: 1rem;">
+            <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Slug (URL friendly) *</label>
+            <input type="text" name="slug" class="search-input" placeholder="e.g. home-appliances" required>
+          </div>
+          <div style="margin-bottom: 1.25rem;">
+            <label style="display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.35rem;">Description</label>
+            <textarea name="description" class="search-input" style="min-height: 70px; resize: vertical;" placeholder="Category summary..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Create Category</button>
+        </form>
+      </div>
+
+      <!-- Categories Table -->
+      <div style="background: #ffffff; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+          <thead>
+            <tr style="background: #f8fafc; border-bottom: 1px solid var(--border); text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">
+              <th style="padding: 1rem 1.25rem;">ID</th>
+              <th style="padding: 1rem;">Name</th>
+              <th style="padding: 1rem;">Slug</th>
+              <th style="padding: 1rem; text-align: center;">Products</th>
+              <th style="padding: 1rem; text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in categories %}
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 1rem 1.25rem; font-weight: 700; color: var(--text-muted);">#{{ c.category_id }}</td>
+              <td style="padding: 1rem; font-weight: 700; color: var(--text-main); text-transform: capitalize;">{{ c.name }}</td>
+              <td style="padding: 1rem; font-family: monospace; color: var(--text-muted);">{{ c.slug }}</td>
+              <td style="padding: 1rem; text-align: center;">
+                <span class="badge badge-primary">{{ c.product_count }} items</span>
+              </td>
+              <td style="padding: 1rem; text-align: right;">
+                {% if c.product_count == 0 %}
+                <form method="POST" action="{{ url_for('admin.delete_category', category_id=c.category_id) }}" onsubmit="return confirm('Delete category #{{ c.category_id }}?');" style="display: inline;">
+                  <button type="submit" class="btn btn-sm" style="background: none; border: 1px solid #fecaca; color: #b91c1c; padding: 0.25rem 0.5rem; font-size: 0.75rem;">
+                    Delete
+                  </button>
+                </form>
+                {% else %}
+                <span style="font-size: 0.75rem; color: var(--text-muted);" title="Protected by referential integrity">Locked (In Use)</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- TAB 3: Orders Management -->
+  {% if active_tab == 'orders' %}
+  <section>
+    <div style="background: #ffffff; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse; min-width: 850px; font-size: 0.875rem;">
+        <thead>
+          <tr style="background: #f8fafc; border-bottom: 1px solid var(--border); text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">
+            <th style="padding: 1rem 1.25rem;">Order ID</th>
+            <th style="padding: 1rem;">Customer</th>
+            <th style="padding: 1rem;">Date</th>
+            <th style="padding: 1rem;">Amount</th>
+            <th style="padding: 1rem; text-align: center;">Status Progression</th>
+            <th style="padding: 1rem; text-align: right;">Invoice</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 1rem 1.25rem; font-weight: 800; color: var(--primary);">#{{ o.order_id }}</td>
+            <td style="padding: 1rem;">
+              <div style="font-weight: 700; color: var(--text-main);">{{ o.full_name }}</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">{{ o.email }}</div>
+            </td>
+            <td style="padding: 1rem; font-family: monospace; font-size: 0.85rem; color: var(--text-muted);">{{ o.order_date }}</td>
+            <td style="padding: 1rem; font-weight: 800; color: var(--text-main);">{{ o.total_amount|currency }}</td>
+            <!-- Status progression dropdown form -->
+            <td style="padding: 1rem; text-align: center;">
+              <form method="POST" action="{{ url_for('admin.update_order_status', order_id=o.order_id) }}" style="display: inline-flex; gap: 0.4rem; align-items: center;">
+                <select name="status" style="padding: 0.3rem 0.5rem; font-size: 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); font-weight: 600;">
+                  <option value="PENDING" {% if o.status == 'PENDING' %}selected{% endif %}>PENDING</option>
+                  <option value="PROCESSING" {% if o.status == 'PROCESSING' %}selected{% endif %}>PROCESSING</option>
+                  <option value="SHIPPED" {% if o.status == 'SHIPPED' %}selected{% endif %}>SHIPPED</option>
+                  <option value="DELIVERED" {% if o.status == 'DELIVERED' %}selected{% endif %}>DELIVERED</option>
+                  <option value="CANCELLED" {% if o.status == 'CANCELLED' %}selected{% endif %}>CANCELLED</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline" style="padding: 0.3rem 0.55rem; font-size: 0.75rem;">
+                  Save
+                </button>
+              </form>
+            </td>
+            <td style="padding: 1rem; text-align: right;">
+              <a href="{{ url_for('orders.order_detail', order_id=o.order_id) }}" class="btn btn-secondary btn-sm" target="_blank">
+                <i class="fa-solid fa-file-invoice"></i> Receipt
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- TAB 4: Customers Directory -->
+  {% if active_tab == 'customers' %}
+  <section>
+    <div style="background: #ffffff; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow-x: auto;">
+      <div style="padding: 1rem 1.25rem; background: #fafafa; border-bottom: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted);">
+        <i class="fa-solid fa-circle-info"></i> <strong>Simulated Customer Records (Demonstration Data):</strong>
+        Stored in MySQL <code>customers</code> table with passwords encrypted via <code>scrypt</code>.
+      </div>
+      <table style="width: 100%; border-collapse: collapse; min-width: 750px; font-size: 0.875rem;">
+        <thead>
+          <tr style="background: #f8fafc; border-bottom: 1px solid var(--border); text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">
+            <th style="padding: 1rem 1.25rem;">ID</th>
+            <th style="padding: 1rem;">Name</th>
+            <th style="padding: 1rem;">Email</th>
+            <th style="padding: 1rem;">Role</th>
+            <th style="padding: 1rem; text-align: center;">Orders Placed</th>
+            <th style="padding: 1rem; text-align: right;">Total Spend</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cust in customers %}
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 1rem 1.25rem; font-weight: 700; color: var(--text-muted);">#{{ cust.customer_id }}</td>
+            <td style="padding: 1rem; font-weight: 700; color: var(--text-main);">{{ cust.full_name }}</td>
+            <td style="padding: 1rem; color: var(--text-muted);">{{ cust.email }}</td>
+            <td style="padding: 1rem;">
+              <span class="badge {% if cust.role == 'admin' %}badge-warning{% else %}badge-primary{% endif %}" style="text-transform: uppercase;">
+                {{ cust.role }}
+              </span>
+            </td>
+            <td style="padding: 1rem; text-align: center; font-weight: 700;">{{ cust.order_count }}</td>
+            <td style="padding: 1rem; text-align: right; font-weight: 800; color: var(--primary);">
+              {{ cust.total_spent|currency }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- TAB 5: Fake Store API Synchronization -->
+  {% if active_tab == 'sync' %}
+  <section style="max-width: 700px;">
+    <div style="background: #ffffff; border-radius: var(--radius-lg); padding: 2.5rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm);">
+      <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.75rem;">
+        <i class="fa-solid fa-arrows-rotate" style="color: var(--primary);"></i> Fake Store API Live Synchronization
+      </h3>
+      <p style="color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; margin-bottom: 1.5rem;">
+        Synchronizes your local MySQL database with upstream products from the live Fake Store API (<code>https://fakestoreapi.com/products</code>).
+        Existing products are updated; new categories and products are inserted.
+      </p>
+
+      <div style="background: var(--bg-body); border-radius: var(--radius-md); padding: 1.25rem; margin-bottom: 2rem; border-left: 4px solid var(--primary);">
+        <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.35rem;">
+          <strong>Upstream Source URL:</strong> <code>https://fakestoreapi.com/products</code>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">
+          <strong>Last Recorded Synchronization:</strong> <span style="font-family: monospace; font-weight: 700; color: var(--text-main);">{{ stats.last_sync }}</span>
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('admin.sync_fake_store_api') }}">
+        <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.75rem; font-size: 1rem;">
+          <i class="fa-solid fa-cloud-arrow-down"></i> Trigger Live Re-Synchronization
+        </button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- TAB 6: Secure Retailer Integrations & Diagnostics Panel -->
+  {% if active_tab == 'integrations' %}
+  <section>
+    <!-- Header with Action -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-main); margin: 0 0 0.25rem;">
+          <i class="fa-solid fa-network-wired" style="color: var(--primary);"></i> Retailer Integrations &amp; API Control Panel
+        </h3>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin: 0;">
+          Inspect provider configurations, execute real live connectivity tests, and monitor API health.
+        </p>
+      </div>
+      <div>
+        <button type="button" id="testAllRetailersBtn" class="btn btn-primary btn-sm" style="padding: 0.5rem 1.15rem; font-weight: 600;">
+          <i class="fa-solid fa-bolt" id="testAllIcon"></i> Test All Connections
+        </button>
+      </div>
+    </div>
+
+    <!-- Security Policy Banner -->
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #10b981; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 2rem; display: flex; align-items: flex-start; gap: 0.75rem;">
+      <i class="fa-solid fa-shield-halved" style="color: #10b981; font-size: 1.25rem; margin-top: 0.1rem;"></i>
+      <div style="font-size: 0.85rem; color: #334155; line-height: 1.5;">
+        <strong>Zero-Exposure Secret Management Policy:</strong>
+        API credentials, affiliate tokens, and client secrets are strictly loaded from server-side environment variables (<code>.env</code>). They are never saved in database records, never transmitted to browsers, and never displayed in administrative forms.
+      </div>
+    </div>
+
+    <!-- Retailer Integration Diagnostic Cards Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.25rem; margin-bottom: 2.5rem;">
+      {% for ret in retailer_diagnostics %}
+      <div class="card" id="retailerCard-{{ ret.code }}" style="border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; border-top: 4px solid {% if ret.connection_status == 'connected' %}#10b981{% elif ret.connection_status == 'awaiting_approval' %}#0284c7{% elif ret.connection_status == 'missing_credentials' %}#f59e0b{% elif ret.connection_status == 'not_configured' %}#94a3b8{% elif ret.connection_status == 'connected_cached' %}#6366f1{% else %}#ef4444{% endif %};">
+        
+        <div>
+          <!-- Header: Name + Truthful Status Badge -->
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+            <div>
+              <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin: 0 0 0.2rem;">
+                {{ ret.name }}
+              </h4>
+              <span style="font-size: 0.75rem; color: #6366f1; font-weight: 600;">
+                {{ ret.api_type }}
+              </span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+              <!-- Single Truthful Connection State Badge -->
+              <span class="badge live-status-badge" id="badge-{{ ret.code }}" style="font-size: 0.72rem; padding: 0.25rem 0.6rem; border-radius: 4px; font-weight: 600; {% if ret.connection_status == 'connected' %}background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid #a7f3d0;{% elif ret.connection_status == 'awaiting_approval' %}background: rgba(2, 132, 199, 0.15); color: #0284c7; border: 1px solid #bae6fd;{% elif ret.connection_status == 'missing_credentials' %}background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid #fde68a;{% elif ret.connection_status == 'not_configured' %}background: rgba(148, 163, 184, 0.15); color: #64748b; border: 1px solid #cbd5e1;{% elif ret.connection_status == 'connected_cached' %}background: rgba(99, 102, 241, 0.15); color: #4f46e5; border: 1px solid #c7d2fe;{% else %}background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid #fecaca;{% endif %}">
+                <i class="fa-solid fa-{% if ret.connection_status == 'connected' %}circle-check{% elif ret.connection_status == 'awaiting_approval' %}clock{% elif ret.connection_status == 'missing_credentials' %}triangle-exclamation{% elif ret.connection_status == 'not_configured' %}ban{% else %}circle-xmark{% endif %}" style="margin-right: 0.25rem;"></i>{{ ret.status_label }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Missing Credentials Alert (Safe labels only) -->
+          {% if ret.missing_fields %}
+          <div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.78rem; color: #92400e; margin-bottom: 0.85rem;">
+            <i class="fa-solid fa-key" style="margin-right: 0.3rem;"></i>
+            <strong>Missing Server-Side Fields:</strong> {{ ret.missing_fields|join(', ') }}
+          </div>
+          {% endif %}
+
+          <!-- Message -->
+          <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem;">
+            {{ ret.message }}
+          </p>
+
+          <!-- Separated Listing Counts & Timestamps Breakdown -->
+          <div style="background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; padding: 0.75rem 0.95rem; font-size: 0.78rem; color: #475569; display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 0.3rem;">
+              <span>Local Database Products:</span>
+              <strong style="color: #0f172a;" id="localCount-{{ ret.code }}">{{ ret.local_database_products }} SKUs</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 0.3rem;">
+              <span>Live API Products:</span>
+              <span style="font-weight: 700; color: {% if ret.connection_status == 'connected' %}#059669{% else %}#94a3b8{% endif %};" id="liveApiCount-{{ ret.code }}">{{ ret.live_api_products }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 0.3rem;">
+              <span>Cached Catalog Products:</span>
+              <span style="color: #0f172a; font-weight: 600;">{{ ret.cached_products }} SKUs</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 0.3rem;">
+              <span>Sample / Demo Products:</span>
+              <span style="color: #0f172a; font-weight: 600;">{{ ret.sample_products }} SKUs</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed #e2e8f0; padding-bottom: 0.3rem;">
+              <span>Last Successful Sync:</span>
+              <span style="font-family: monospace; font-size: 0.75rem; color: #334155;" id="lastSync-{{ ret.code }}">{{ ret.last_successful_sync }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span>Last Connection Attempt:</span>
+              <span style="font-family: monospace; font-size: 0.75rem; color: #64748b;" id="lastAttempt-{{ ret.code }}">{{ ret.last_connection_attempt }}</span>
+            </div>
+          </div>
+
+          <!-- Last Error Notification (if present) -->
+          {% if ret.last_error and ret.last_error != 'None' %}
+          <div id="lastError-{{ ret.code }}" style="background: #fef2f2; border: 1px solid #fee2e2; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.76rem; color: #991b1b; margin-bottom: 1rem; word-break: break-word;">
+            <i class="fa-solid fa-circle-exclamation" style="margin-right: 0.25rem;"></i>
+            <strong>Last Diagnostic:</strong> {{ ret.last_error }}
+          </div>
+          {% endif %}
+
+          <!-- Interactive Test Result Box -->
+          <div id="testResult-{{ ret.code }}" style="display: none; border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.78rem; margin-bottom: 1rem;"></div>
+        </div>
+
+        <!-- Action Button -->
+        <div style="border-top: 1px solid var(--border); padding-top: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 0.75rem; color: #94a3b8;">Manual Health Check</span>
+          <button type="button" class="btn btn-outline btn-sm test-retailer-btn" data-code="{{ ret.code }}" style="font-size: 0.78rem; padding: 0.35rem 0.75rem;">
+            <i class="fa-solid fa-play" style="font-size: 0.7rem;"></i> Test Connection
+          </button>
+        </div>
+
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Official Integration Reference Guide (Admin Reference Only) -->
+    <div style="background: #ffffff; border-radius: 12px; border: 1px solid var(--border); box-shadow: var(--shadow-sm); padding: 1.75rem;">
+      <h4 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin: 0 0 0.5rem;">
+        <i class="fa-solid fa-book-bookmark" style="color: var(--primary);"></i> Integration Setup &amp; Eligibility Reference
+      </h4>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+        Official documentation and required server-side environment variables for live connection.
+      </p>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+        
+        <!-- Amazon Creators API Reference -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <strong style="color: #0f172a; font-size: 0.95rem;">Amazon India Creators API</strong>
+            <span class="badge badge-primary" style="font-size: 0.68rem;">OAuth 2.0</span>
+          </div>
+          <p style="font-size: 0.8rem; color: #475569; line-height: 1.45; margin-bottom: 0.75rem;">
+            Replaces legacy PA-API 5.0. Uses Login with Amazon (LwA) client credentials flow for regional token exchange via <code>https://api.amazon.com/auth/o2/token</code>.
+          </p>
+          <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.75rem;">
+            <strong>Required in .env:</strong><br>
+            <code>AMAZON_CREDENTIAL_ID</code>, <code>AMAZON_CREDENTIAL_SECRET</code>, <code>AMAZON_PARTNER_TAG</code>
+          </div>
+          <a href="https://affiliate-program.amazon.in/creatorsapi/docs/en-us/introduction" target="_blank" rel="noopener noreferrer" style="font-size: 0.78rem; color: #4f46e5; font-weight: 600; text-decoration: underline;">
+            Official Amazon Creators API Docs &rarr;
+          </a>
+        </div>
+
+        <!-- Flipkart Affiliate API Reference -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <strong style="color: #0f172a; font-size: 0.95rem;">Flipkart Affiliate API</strong>
+            <span class="badge badge-primary" style="font-size: 0.68rem;">Token Auth</span>
+          </div>
+          <p style="font-size: 0.8rem; color: #475569; line-height: 1.45; margin-bottom: 0.75rem;">
+            Authenticates requests via HTTP headers <code>Fk-Affiliate-Id</code> and <code>Fk-Affiliate-Token</code> with endpoints at <code>affiliate-api.flipkart.net</code>.
+          </p>
+          <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.75rem;">
+            <strong>Required in .env:</strong><br>
+            <code>FLIPKART_AFFILIATE_ID</code>, <code>FLIPKART_AFFILIATE_TOKEN</code>
+          </div>
+          <a href="https://affiliate.flipkart.com/api-docs/affiliate_index.html" target="_blank" rel="noopener noreferrer" style="font-size: 0.78rem; color: #4f46e5; font-weight: 600; text-decoration: underline;">
+            Official Flipkart Affiliate API Docs &rarr;
+          </a>
+        </div>
+
+        <!-- Croma & Reliance Digital Reference -->
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <strong style="color: #0f172a; font-size: 0.95rem;">Croma &amp; Reliance Digital</strong>
+            <span class="badge badge-secondary" style="font-size: 0.68rem;">Partner Feeds</span>
+          </div>
+          <p style="font-size: 0.8rem; color: #475569; line-height: 1.45; margin-bottom: 0.75rem;">
+            Neither retailer operates a public self-service developer API. Live integration requires bilateral merchant syndication or authorized affiliate network product feeds (e.g. Cuelinks / EarnKaro).
+          </p>
+          <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.75rem;">
+            <strong>Status:</strong> Awaiting Merchant Partner Feed Approval
+          </div>
+          <span style="font-size: 0.78rem; color: #64748b; font-style: italic;">
+            Catalog queries utilize verified benchmark feed records.
+          </span>
+        </div>
+
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+
+<!-- Admin Integration Health Check Script -->
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Single Retailer Test Connection
+  document.querySelectorAll('.test-retailer-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.getAttribute('data-code');
+      const resultBox = document.getElementById(`testResult-${code}`);
+      const badge = document.getElementById(`badge-${code}`);
+      const card = document.getElementById(`retailerCard-${code}`);
+      const attemptSpan = document.getElementById(`lastAttempt-${code}`);
+      const syncSpan = document.getElementById(`lastSync-${code}`);
+      const liveApiSpan = document.getElementById(`liveApiCount-${code}`);
+
+      btn.disabled = true;
+      const originalHTML = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Testing...';
+      if (resultBox) resultBox.style.display = 'none';
+      const lastErr = document.getElementById(`lastError-${code}`);
+      if (lastErr) lastErr.style.display = 'none';
+
+      try {
+        const res = await fetch(`/api/admin/retailers/test/${encodeURIComponent(code)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+
+        if (attemptSpan && data.checked_at) {
+          attemptSpan.textContent = data.checked_at;
+        }
+
+        if (resultBox) {
+          resultBox.style.display = 'block';
+          if (data.success) {
+            resultBox.style.background = '#f0fdf4';
+            resultBox.style.border = '1px solid #bbf7d0';
+            resultBox.style.color = '#166534';
+            resultBox.innerHTML = `<strong><i class="fa-solid fa-circle-check"></i> Connected (${data.response_time_ms || 0}ms):</strong> ${data.message}`;
+            if (badge) {
+              badge.innerHTML = '<i class="fa-solid fa-circle-check" style="margin-right: 0.25rem;"></i>Connected';
+              badge.style.background = 'rgba(16, 185, 129, 0.15)';
+              badge.style.color = '#059669';
+              badge.style.borderColor = '#a7f3d0';
+            }
+            if (card) card.style.borderTopColor = '#10b981';
+            if (syncSpan && data.checked_at) syncSpan.textContent = data.checked_at;
+            if (liveApiSpan) {
+              liveApiSpan.textContent = data.live_products ? `${data.live_products} SKUs` : 'Active';
+              liveApiSpan.style.color = '#059669';
+            }
+          } else {
+            const isWarn = (data.status === 'missing_credentials' || data.status === 'configuration_required');
+            const isInfo = (data.status === 'awaiting_approval');
+            const isSec = (data.status === 'not_configured');
+
+            resultBox.style.background = isWarn ? '#fffbeb' : (isInfo ? '#f0f9ff' : (isSec ? '#f8fafc' : '#fef2f2'));
+            resultBox.style.border = isWarn ? '1px solid #fde68a' : (isInfo ? '1px solid #bae6fd' : (isSec ? '1px solid #cbd5e1' : '1px solid #fecaca'));
+            resultBox.style.color = isWarn ? '#92400e' : (isInfo ? '#0369a1' : (isSec ? '#475569' : '#991b1b'));
+            resultBox.innerHTML = `<strong><i class="fa-solid fa-triangle-exclamation"></i> ${data.status_label || 'Test Result'}:</strong> ${data.message}`;
+
+            if (badge) {
+              const icon = isWarn ? 'triangle-exclamation' : (isInfo ? 'clock' : (isSec ? 'ban' : 'circle-xmark'));
+              badge.innerHTML = `<i class="fa-solid fa-${icon}" style="margin-right: 0.25rem;"></i>${data.status_label || 'Failed'}`;
+              if (isWarn) {
+                badge.style.background = 'rgba(245, 158, 11, 0.15)';
+                badge.style.color = '#d97706';
+                badge.style.borderColor = '#fde68a';
+                if (card) card.style.borderTopColor = '#f59e0b';
+              } else if (isInfo) {
+                badge.style.background = 'rgba(2, 132, 199, 0.15)';
+                badge.style.color = '#0284c7';
+                badge.style.borderColor = '#bae6fd';
+                if (card) card.style.borderTopColor = '#0284c7';
+              } else if (isSec) {
+                badge.style.background = 'rgba(148, 163, 184, 0.15)';
+                badge.style.color = '#64748b';
+                badge.style.borderColor = '#cbd5e1';
+                if (card) card.style.borderTopColor = '#94a3b8';
+              } else {
+                badge.style.background = 'rgba(239, 68, 68, 0.15)';
+                badge.style.color = '#dc2626';
+                badge.style.borderColor = '#fecaca';
+                if (card) card.style.borderTopColor = '#ef4444';
+              }
+            }
+          }
+        }
+      } catch (err) {
+        if (resultBox) {
+          resultBox.style.display = 'block';
+          resultBox.style.background = '#fef2f2';
+          resultBox.style.border = '1px solid #fecaca';
+          resultBox.style.color = '#991b1b';
+          resultBox.innerHTML = `<strong><i class="fa-solid fa-triangle-exclamation"></i> Network Error:</strong> Could not connect to internal test endpoint.`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHTML;
+      }
+    });
+  });
+
+  // Test All Retailers
+  const testAllBtn = document.getElementById('testAllRetailersBtn');
+  if (testAllBtn) {
+    testAllBtn.addEventListener('click', async () => {
+      testAllBtn.disabled = true;
+      testAllBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Testing All Providers...';
+
+      const btns = document.querySelectorAll('.test-retailer-btn');
+      for (const b of btns) {
+        b.click();
+        await new Promise(r => setTimeout(r, 400));
+      }
+
+      setTimeout(() => {
+        testAllBtn.disabled = false;
+        testAllBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Test All Connections';
+      }, 1500);
+    });
+  }
+});
+</script>
+{% endblock %}
