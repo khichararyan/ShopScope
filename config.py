@@ -20,12 +20,27 @@ class Config:
     ALLOWED_EXTENSIONS = {'csv'}
     EXCHANGE_API_URL = os.getenv('EXCHANGE_API_URL', 'https://open.er-api.com/v6/latest/USD')
     
-    # Database connection parameters
-    DB_HOST = os.getenv('DB_HOST', 'localhost')
-    DB_PORT = int(os.getenv('DB_PORT', 3306))
-    DB_USER = os.getenv('DB_USER', 'root')
-    DB_PASSWORD = os.getenv('DB_PASSWORD', '')
-    DB_NAME = os.getenv('DB_NAME', 'shopscope_db')
+    # Database connection parameters (Supports local .env, standard DB_*, and Railway MySQL variables)
+    _db_url = os.getenv('MYSQL_PUBLIC_URL') or os.getenv('MYSQL_URL') or os.getenv('DATABASE_URL')
+    _parsed_url = None
+    if _db_url:
+        import urllib.parse
+        _parsed_url = urllib.parse.urlparse(_db_url)
+
+    if _parsed_url and _parsed_url.hostname:
+        import urllib.parse
+        DB_HOST = _parsed_url.hostname
+        DB_PORT = _parsed_url.port or 3306
+        DB_USER = _parsed_url.username or 'root'
+        DB_PASSWORD = urllib.parse.unquote(_parsed_url.password or '') if _parsed_url.password else ''
+        DB_NAME = _parsed_url.path.lstrip('/') or 'shopscope_db'
+    else:
+        DB_HOST = os.getenv('DB_HOST') or os.getenv('RAILWAY_TCP_PROXY_DOMAIN') or os.getenv('MYSQLHOST') or 'localhost'
+        DB_PORT = int(os.getenv('DB_PORT') or os.getenv('RAILWAY_TCP_PROXY_PORT') or os.getenv('MYSQLPORT') or 3306)
+        DB_USER = os.getenv('DB_USER') or os.getenv('MYSQLUSER') or 'root'
+        DB_PASSWORD = os.getenv('DB_PASSWORD') or os.getenv('MYSQLPASSWORD') or ''
+        DB_NAME = os.getenv('DB_NAME') or os.getenv('MYSQLDATABASE') or 'shopscope_db'
+
     DB_CONNECT_TIMEOUT = int(os.getenv('DB_CONNECT_TIMEOUT', 3 if os.getenv('VERCEL') else 5))
 
     @classmethod
