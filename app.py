@@ -162,8 +162,11 @@ def create_app():
 
     return app
 
+
+app = create_app()
+
+
 if __name__ == '__main__':
-    app = create_app()
     port = get_available_port(preferred_port=5000, fallback_port=5001)
     print("=" * 65)
     print(f" ShopScope Web Application is ready!")
