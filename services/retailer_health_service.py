@@ -3,10 +3,13 @@ ShopScope Retailer Health & Diagnostics Service
 Provides backend health checks, connectivity testing, truthful status aggregation,
 and strict segregation between public transparency and admin diagnostics.
 """
+import logging
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 from services.retailers import get_all_connectors, get_connector
 from database.db import get_db_cursor
+
+logger = logging.getLogger('shopscope.retailers')
 
 class RetailerHealthService:
     """
@@ -83,19 +86,24 @@ class RetailerHealthService:
         reload_connectors()
         connectors = get_all_connectors()
 
-        with get_db_cursor(commit=False, dictionary=True) as cursor:
-            cursor.execute("""
-                SELECT r.retailer_code,
-                       COALESCE(SUM(CASE WHEN rp.data_source = 'verified_api' THEN 1 ELSE 0 END), 0) AS live_count,
-                       COALESCE(SUM(CASE WHEN rp.data_source = 'authorised_feed' THEN 1 ELSE 0 END), 0) AS cached_count,
-                       COALESCE(SUM(CASE WHEN rp.data_source = 'demo_sample' THEN 1 ELSE 0 END), 0) AS sample_count,
-                       COUNT(rp.retailer_product_id) AS total_listings,
-                       r.last_sync_at
-                FROM retailers r
-                LEFT JOIN retailer_products rp ON r.retailer_id = rp.retailer_id
-                GROUP BY r.retailer_code, r.last_sync_at;
-            """)
-            db_stats = {row['retailer_code']: row for row in cursor.fetchall()}
+        db_stats = {}
+        try:
+            with get_db_cursor(commit=False, dictionary=True) as cursor:
+                cursor.execute("""
+                    SELECT r.retailer_code,
+                           COALESCE(SUM(CASE WHEN rp.data_source = 'verified_api' THEN 1 ELSE 0 END), 0) AS live_count,
+                           COALESCE(SUM(CASE WHEN rp.data_source = 'authorised_feed' THEN 1 ELSE 0 END), 0) AS cached_count,
+                           COALESCE(SUM(CASE WHEN rp.data_source = 'demo_sample' THEN 1 ELSE 0 END), 0) AS sample_count,
+                           COUNT(rp.retailer_product_id) AS total_listings,
+                           r.last_sync_at
+                    FROM retailers r
+                    LEFT JOIN retailer_products rp ON r.retailer_id = rp.retailer_id
+                    GROUP BY r.retailer_code, r.last_sync_at;
+                """)
+                db_stats = {row['retailer_code']: row for row in cursor.fetchall()}
+        except Exception as e:
+            # Safe fallback if MySQL database is temporarily offline or in transition
+            logger.warning(f"Could not load retailer DB counts (MySQL offline): {e}")
 
         public_list = []
         for conn in connectors:

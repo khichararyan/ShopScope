@@ -3,14 +3,24 @@
 {% block title %}500 - Server Error{% endblock %}
 
 {% block content %}
-<div class="container" style="text-align: center; padding: 6rem 1.5rem;">
-  <div style="font-size: 5rem; font-weight: 900; color: var(--danger); line-height: 1;">500</div>
-  <h1 style="font-size: 1.75rem; font-weight: 800; margin: 1rem 0;">Database or Server Error</h1>
-  <p style="color: var(--text-muted); max-width: 450px; margin: 0 auto 2rem;">
-    An internal server or database exception occurred. Please verify your MySQL server connection.
+<div class="container" style="text-align: center; padding: 5rem 1.5rem; max-width: 650px;">
+  <div style="font-size: 4.5rem; font-weight: 900; color: var(--danger); line-height: 1;">500</div>
+  <h1 style="font-size: 1.75rem; font-weight: 800; margin: 1rem 0;">Database or Server Exception</h1>
+  <p style="color: var(--text-muted); margin: 0 auto 1.5rem; line-height: 1.6;">
+    An operation encountered an exception while connecting to or executing database operations.
   </p>
-  <a href="{{ url_for('main.index') }}" class="btn btn-primary">
-    <i class="fa-solid fa-house"></i> Return Home
-  </a>
+  {% if error %}
+  <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 8px; padding: 1rem; text-align: left; margin-bottom: 2rem; font-family: monospace; font-size: 0.85rem; color: #991b1b; word-break: break-word;">
+    <strong>Diagnostic:</strong> {{ error }}
+  </div>
+  {% endif %}
+  <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+    <a href="{{ url_for('main.index') }}" class="btn btn-primary">
+      <i class="fa-solid fa-house"></i> Return Home
+    </a>
+    <a href="{{ url_for('csv.upload_page') }}" class="btn btn-secondary">
+      <i class="fa-solid fa-file-csv"></i> Open Smart CSV Analytics
+    </a>
+  </div>
 </div>
 {% endblock %}

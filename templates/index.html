@@ -3,6 +3,23 @@
 {% block title %}ShopScope - Smart Data & E-Commerce Analytics Platform{% endblock %}
 
 {% block content %}
+{% if db_offline %}
+<div class="container" style="margin-top: 1.5rem; margin-bottom: -1rem;">
+  <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); color: #b45309; padding: 1rem 1.25rem; border-radius: 10px; font-size: 0.9rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; box-shadow: var(--shadow-sm);">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <i class="fa-solid fa-database" style="font-size: 1.25rem; color: #d97706;"></i>
+      <div>
+        <strong>Database Notice:</strong> MySQL server connection is currently unreachable on this environment.
+        <span style="font-size: 0.8rem; display: block; color: #92400e; margin-top: 0.2rem;">
+          To connect live e-commerce tables, provide your remote MySQL credentials via Vercel Environment Variables (<code style="background: rgba(0,0,0,0.06); padding: 2px 5px; border-radius: 4px;">DB_HOST</code>, <code style="background: rgba(0,0,0,0.06); padding: 2px 5px; border-radius: 4px;">DB_USER</code>, <code style="background: rgba(0,0,0,0.06); padding: 2px 5px; border-radius: 4px;">DB_PASSWORD</code>, <code style="background: rgba(0,0,0,0.06); padding: 2px 5px; border-radius: 4px;">DB_NAME</code>).
+        </span>
+      </div>
+    </div>
+    <span class="badge badge-warning" style="font-size: 0.75rem;">Standalone / Offline Mode</span>
+  </div>
+</div>
+{% endif %}
+
 <!-- SaaS Hero Section -->
 <section class="saas-hero">
   <div class="container">

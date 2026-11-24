@@ -18,9 +18,11 @@ def get_pool():
     global _pool
     if _pool is None:
         cfg = Config.get_db_config(include_db=True)
+        # Serverless environments run short-lived execution contexts; use pool_size=1 on Vercel
+        pool_size = 1 if os.getenv('VERCEL') else 5
         _pool = pooling.MySQLConnectionPool(
             pool_name="shopscope_pool",
-            pool_size=5,
+            pool_size=pool_size,
             pool_reset_session=True,
             **cfg
         )

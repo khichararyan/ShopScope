@@ -152,12 +152,21 @@ def create_app():
     app.register_blueprint(alert_bp)
 
     # Error handlers
+    from werkzeug.exceptions import HTTPException
+
     @app.errorhandler(404)
     def page_not_found(e):
         return render_template('404.html'), 404
 
     @app.errorhandler(500)
     def internal_server_error(e):
+        return render_template('500.html', error=str(e)), 500
+
+    @app.errorhandler(Exception)
+    def handle_unhandled_exception(e):
+        if isinstance(e, HTTPException):
+            return e
+        app.logger.error(f"Unhandled Server Exception: {e}", exc_info=True)
         return render_template('500.html', error=str(e)), 500
 
     return app
