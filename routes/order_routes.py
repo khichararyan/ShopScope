@@ -121,18 +121,21 @@ def order_history():
     """
     customer_id = session['customer_id']
 
-    with get_db_cursor(commit=False, dictionary=True) as cursor:
-        cursor.execute("""
-            SELECT o.order_id, o.order_date, o.total_amount, o.status, o.shipping_address,
-                   o.payment_method, o.payment_id, o.payment_status,
-                   COUNT(oi.order_item_id) AS item_count
-            FROM orders o
-            LEFT JOIN order_items oi ON o.order_id = oi.order_id
-            WHERE o.customer_id = %s
-            GROUP BY o.order_id, o.order_date, o.total_amount, o.status, o.shipping_address, o.payment_method, o.payment_id, o.payment_status
-            ORDER BY o.order_date DESC, o.order_id DESC;
-        """, (customer_id,))
-        orders = cursor.fetchall()
+    try:
+        with get_db_cursor(commit=False, dictionary=True) as cursor:
+            cursor.execute("""
+                SELECT o.order_id, o.order_date, o.total_amount, o.status, o.shipping_address,
+                       o.payment_method, o.payment_id, o.payment_status,
+                       COUNT(oi.order_item_id) AS item_count
+                FROM orders o
+                LEFT JOIN order_items oi ON o.order_id = oi.order_id
+                WHERE o.customer_id = %s
+                GROUP BY o.order_id, o.order_date, o.total_amount, o.status, o.shipping_address, o.payment_method, o.payment_id, o.payment_status
+                ORDER BY o.order_date DESC, o.order_id DESC;
+            """, (customer_id,))
+            orders = cursor.fetchall()
+    except Exception:
+        orders = []
 
     return render_template('orders.html', orders=orders)
 

@@ -13,21 +13,24 @@ def view_cart():
     """
     customer_id = session['customer_id']
 
-    with get_db_cursor(commit=False, dictionary=True) as cursor:
-        cursor.execute("""
-            SELECT ci.cart_id, ci.product_id, ci.quantity, ci.added_at,
-                   p.title, p.current_price, p.image_url, p.stock_quantity,
-                   c.name AS category_name,
-                   ROUND(ci.quantity * p.current_price, 2) AS line_total
-            FROM cart_items ci
-            JOIN products p ON ci.product_id = p.product_id
-            JOIN categories c ON p.category_id = c.category_id
-            WHERE ci.customer_id = %s
-            ORDER BY ci.added_at DESC;
-        """, (customer_id,))
-        raw_items = cursor.fetchall()
-        from services.image_normalizer import normalize_product_dict
-        cart_items = [normalize_product_dict(it) for it in raw_items]
+    try:
+        with get_db_cursor(commit=False, dictionary=True) as cursor:
+            cursor.execute("""
+                SELECT ci.cart_id, ci.product_id, ci.quantity, ci.added_at,
+                       p.title, p.current_price, p.image_url, p.stock_quantity,
+                       c.name AS category_name,
+                       ROUND(ci.quantity * p.current_price, 2) AS line_total
+                FROM cart_items ci
+                JOIN products p ON ci.product_id = p.product_id
+                JOIN categories c ON p.category_id = c.category_id
+                WHERE ci.customer_id = %s
+                ORDER BY ci.added_at DESC;
+            """, (customer_id,))
+            raw_items = cursor.fetchall()
+            from services.image_normalizer import normalize_product_dict
+            cart_items = [normalize_product_dict(it) for it in raw_items]
+    except Exception:
+        cart_items = []
 
     # Calculate grand total and item count
     grand_total = sum(float(item['line_total']) for item in cart_items)

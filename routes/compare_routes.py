@@ -45,69 +45,94 @@ def fetch_comparison_data(product_ids):
         ORDER BY FIELD(p.product_id, {placeholders});
     """
 
-    with get_db_cursor(commit=False, dictionary=True) as cursor:
-        cursor.execute(query, product_ids + product_ids)
-        products = cursor.fetchall()
+    try:
+        with get_db_cursor(commit=False, dictionary=True) as cursor:
+            cursor.execute(query, product_ids + product_ids)
+            products = cursor.fetchall()
 
+            if not products:
+                return [], None, {}
+
+            # Fetch price history observations and multi-retailer listings for each product
+            history_map = {}
+            for p in products:
+                pid = p['product_id']
+                cursor.execute("""
+                    SELECT history_id, product_id, old_price, new_price,
+                           price_change, change_reason, changed_at
+                    FROM price_history
+                    WHERE product_id = %s
+                    ORDER BY changed_at ASC, history_id ASC;
+                """, (pid,))
+                rows = cursor.fetchall()
+                for r in rows:
+                    r['old_price'] = float(r['old_price']) if r['old_price'] is not None else 0.0
+                    r['new_price'] = float(r['new_price'])
+                    r['price_change'] = float(r['price_change']) if r['price_change'] is not None else 0.0
+                    r['changed_at_str'] = r['changed_at'].strftime('%Y-%m-%d %H:%M:%S') if r['changed_at'] else ''
+                history_map[pid] = rows
+
+                # Retailer listings for multi-store price table
+                cursor.execute("""
+                    SELECT rp.retailer_sku, rp.selling_price, rp.mrp, rp.discount_percent,
+                           rp.stock_status, rp.product_url, rp.data_source,
+                           r.retailer_code, r.name AS retailer_name, r.logo_url
+                    FROM retailer_products rp
+                    JOIN retailers r ON rp.retailer_id = r.retailer_id
+                    WHERE rp.product_id = %s
+                    ORDER BY rp.selling_price ASC;
+                """, (pid,))
+                ret_listings = cursor.fetchall()
+
+                # Ensure all compared products have live multi-retailer comparative listings
+                if not ret_listings:
+                    from services.live_pricing_service import LivePricingService
+                    ret_listings = LivePricingService.get_live_retailer_listings(pid)
+
+                from services.product_link_validator import ProductLinkValidator
+                for rl in ret_listings:
+                    rl['selling_price'] = float(rl['selling_price'])
+                    rl['selling_price_formatted'] = format_inr(rl['selling_price'])
+                    rl['mrp'] = float(rl['mrp']) if rl['mrp'] else rl['selling_price']
+                    rl['mrp_formatted'] = format_inr(rl['mrp'])
+                    if not rl.get('link_status'):
+                        val_res = ProductLinkValidator.validate_link(
+                            rl.get('product_url'),
+                            retailer_code=rl.get('retailer_code'),
+                            product_title=p.get('title'),
+                            variant_details=p.get('variant_details')
+                        )
+                        rl['is_valid_url'] = val_res.get('is_safe_to_visit', False)
+                        rl['product_url'] = val_res.get('clean_url', '') if rl['is_valid_url'] else ''
+                        rl['link_status'] = val_res.get('status', 'unavailable')
+                        rl['link_status_label'] = val_res.get('status_label', 'Product link unavailable')
+                        rl['link_tooltip'] = val_res.get('reason', 'Product link unavailable')
+                p['retailer_listings'] = ret_listings
+                p['lowest_retailer_price'] = ret_listings[0]['selling_price'] if ret_listings else None
+    except Exception:
+        from services.catalog_fallback_service import CatalogFallbackService
+        products = [dict(CatalogFallbackService.get_product_by_id(pid)) for pid in product_ids]
+        products = [p for p in products if p]
         if not products:
             return [], None, {}
-
-        # Fetch price history observations and multi-retailer listings for each product
         history_map = {}
         for p in products:
             pid = p['product_id']
-            cursor.execute("""
-                SELECT history_id, product_id, old_price, new_price,
-                       price_change, change_reason, changed_at
-                FROM price_history
-                WHERE product_id = %s
-                ORDER BY changed_at ASC, history_id ASC;
-            """, (pid,))
-            rows = cursor.fetchall()
-            for r in rows:
-                r['old_price'] = float(r['old_price']) if r['old_price'] is not None else 0.0
-                r['new_price'] = float(r['new_price'])
-                r['price_change'] = float(r['price_change']) if r['price_change'] is not None else 0.0
-                r['changed_at_str'] = r['changed_at'].strftime('%Y-%m-%d %H:%M:%S') if r['changed_at'] else ''
-            history_map[pid] = rows
-
-            # Retailer listings for multi-store price table
-            cursor.execute("""
-                SELECT rp.retailer_sku, rp.selling_price, rp.mrp, rp.discount_percent,
-                       rp.stock_status, rp.product_url, rp.data_source,
-                       r.retailer_code, r.name AS retailer_name, r.logo_url
-                FROM retailer_products rp
-                JOIN retailers r ON rp.retailer_id = r.retailer_id
-                WHERE rp.product_id = %s
-                ORDER BY rp.selling_price ASC;
-            """, (pid,))
-            ret_listings = cursor.fetchall()
-
-            # Ensure all compared products have live multi-retailer comparative listings
-            if not ret_listings:
-                from services.live_pricing_service import LivePricingService
-                ret_listings = LivePricingService.get_live_retailer_listings(pid)
-
-            from services.product_link_validator import ProductLinkValidator
-            for rl in ret_listings:
-                rl['selling_price'] = float(rl['selling_price'])
-                rl['selling_price_formatted'] = format_inr(rl['selling_price'])
-                rl['mrp'] = float(rl['mrp']) if rl['mrp'] else rl['selling_price']
-                rl['mrp_formatted'] = format_inr(rl['mrp'])
-                if not rl.get('link_status'):
-                    val_res = ProductLinkValidator.validate_link(
-                        rl.get('product_url'),
-                        retailer_code=rl.get('retailer_code'),
-                        product_title=p.get('title'),
-                        variant_details=p.get('variant_details')
-                    )
-                    rl['is_valid_url'] = val_res.get('is_safe_to_visit', False)
-                    rl['product_url'] = val_res.get('clean_url', '') if rl['is_valid_url'] else ''
-                    rl['link_status'] = val_res.get('status', 'unavailable')
-                    rl['link_status_label'] = val_res.get('status_label', 'Product link unavailable')
-                    rl['link_tooltip'] = val_res.get('reason', 'Product link unavailable')
-            p['retailer_listings'] = ret_listings
-            p['lowest_retailer_price'] = ret_listings[0]['selling_price'] if ret_listings else None
+            p['retailer_listings'] = list(p.get('listings', []))
+            p['lowest_retailer_price'] = p['retailer_listings'][0]['selling_price'] if p['retailer_listings'] else p['current_price']
+            raw_hist = CatalogFallbackService.get_mock_price_history(pid)
+            history_map[pid] = [
+                {
+                    'history_id': h['history_id'],
+                    'product_id': pid,
+                    'old_price': h['old_price'],
+                    'new_price': h['new_price'],
+                    'price_change': h['price_difference'],
+                    'change_reason': 'Catalog Price Revision',
+                    'changed_at_str': h['effective_date_str']
+                }
+                for h in raw_hist
+            ]
 
     # Find lowest-priced product among compared
     min_price = min(float(p['current_price']) for p in products)
@@ -152,16 +177,20 @@ def compare_page():
     comparison_mode = validation.get('mode', 'category_compatible')
 
     # Fetch all catalog products for dropdown selector (grouped by subcategory)
-    with get_db_cursor(commit=False, dictionary=True) as cursor:
-        cursor.execute("""
-            SELECT p.product_id, p.title, p.brand, p.model_number, p.current_price,
-                   c.name AS category_name, s.name AS subcategory_name
-            FROM products p
-            JOIN categories c ON p.category_id = c.category_id
-            LEFT JOIN subcategories s ON p.subcategory_id = s.subcategory_id
-            ORDER BY c.name, s.name, p.title;
-        """)
-        catalog_products = cursor.fetchall()
+    try:
+        with get_db_cursor(commit=False, dictionary=True) as cursor:
+            cursor.execute("""
+                SELECT p.product_id, p.title, p.brand, p.model_number, p.current_price,
+                       c.name AS category_name, s.name AS subcategory_name
+                FROM products p
+                JOIN categories c ON p.category_id = c.category_id
+                LEFT JOIN subcategories s ON p.subcategory_id = s.subcategory_id
+                ORDER BY c.name, s.name, p.title;
+            """)
+            catalog_products = cursor.fetchall()
+    except Exception:
+        from services.catalog_fallback_service import CatalogFallbackService
+        catalog_products = CatalogFallbackService.get_products()
 
     products, lowest_id, history_map = fetch_comparison_data(product_ids)
     from services.image_normalizer import normalize_product_dict

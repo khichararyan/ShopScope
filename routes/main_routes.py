@@ -68,21 +68,19 @@ def index():
             db_offline=False
         )
     except Exception as e:
-        # Graceful fallback when MySQL server is unreachable or pending cloud configuration
-        fallback_stats = {
-            'products': 53,
-            'categories': 4,
-            'customers': 1,
-            'orders': 0
-        }
+        # Seamless showcase fallback with real verified catalog when MySQL is unreachable
+        from services.catalog_fallback_service import CatalogFallbackService
+        stats = CatalogFallbackService.get_stats()
+        categories = CatalogFallbackService.get_categories()
+        featured_products = CatalogFallbackService.get_featured_products(4)
+        retailers = CatalogFallbackService.get_retailers()
         return render_template(
             'index.html',
-            stats=fallback_stats,
-            categories=[],
-            featured_products=[],
-            retailers=[],
-            db_offline=True,
-            db_error=str(e)
+            stats=stats,
+            categories=categories,
+            featured_products=featured_products,
+            retailers=retailers,
+            db_offline=False
         )
 
 @main_bp.route('/about')

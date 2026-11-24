@@ -52,9 +52,14 @@ class CompatibilityEngine:
             ORDER BY FIELD(p.product_id, {placeholders});
         """
 
-        with get_db_cursor(commit=False, dictionary=True) as cursor:
-            cursor.execute(query, product_ids + product_ids)
-            products = cursor.fetchall()
+        try:
+            with get_db_cursor(commit=False, dictionary=True) as cursor:
+                cursor.execute(query, product_ids + product_ids)
+                products = cursor.fetchall()
+        except Exception:
+            from services.catalog_fallback_service import CatalogFallbackService
+            products = [CatalogFallbackService.get_product_by_id(pid) for pid in product_ids]
+            products = [dict(p) for p in products if p]
 
         if not products:
             return {
@@ -145,37 +150,51 @@ class CompatibilityEngine:
         Retrieves other products in the catalog that belong to the exact same subcategory
         and are therefore guaranteed to be compatible for comparison.
         """
-        with get_db_cursor(commit=False, dictionary=True) as cursor:
-            # First get subcategory of given product
-            cursor.execute("SELECT subcategory_id, category_id FROM products WHERE product_id = %s;", (product_id,))
-            prod = cursor.fetchone()
+        try:
+            with get_db_cursor(commit=False, dictionary=True) as cursor:
+                # First get subcategory of given product
+                cursor.execute("SELECT subcategory_id, category_id FROM products WHERE product_id = %s;", (product_id,))
+                prod = cursor.fetchone()
+                if not prod:
+                    return []
+
+                sub_id = prod['subcategory_id']
+                cat_id = prod['category_id']
+
+                if sub_id:
+                    cursor.execute("""
+                        SELECT p.product_id, p.title, p.brand, p.model_number, p.current_price,
+                               p.mrp_inr, p.image_url, p.rating_rate, s.name AS subcategory_name
+                        FROM products p
+                        JOIN subcategories s ON p.subcategory_id = s.subcategory_id
+                        WHERE p.subcategory_id = %s AND p.product_id != %s
+                        ORDER BY p.rating_rate DESC
+                        LIMIT %s;
+                    """, (sub_id, product_id, limit))
+                else:
+                    cursor.execute("""
+                        SELECT p.product_id, p.title, p.brand, p.model_number, p.current_price,
+                               p.mrp_inr, p.image_url, p.rating_rate, c.name AS subcategory_name
+                        FROM products p
+                        JOIN categories c ON p.category_id = c.category_id
+                        WHERE p.category_id = %s AND p.product_id != %s
+                        ORDER BY p.rating_rate DESC
+                        LIMIT %s;
+                    """, (cat_id, product_id, limit))
+
+                from services.image_normalizer import normalize_product_dict
+                rows = cursor.fetchall()
+                return [normalize_product_dict(r) for r in rows]
+        except Exception:
+            from services.catalog_fallback_service import CatalogFallbackService
+            from services.image_normalizer import normalize_product_dict
+            prod = CatalogFallbackService.get_product_by_id(product_id)
             if not prod:
                 return []
-
-            sub_id = prod['subcategory_id']
-            cat_id = prod['category_id']
-
-            if sub_id:
-                cursor.execute("""
-                    SELECT p.product_id, p.title, p.brand, p.model_number, p.current_price,
-                           p.mrp_inr, p.image_url, p.rating_rate, s.name AS subcategory_name
-                    FROM products p
-                    JOIN subcategories s ON p.subcategory_id = s.subcategory_id
-                    WHERE p.subcategory_id = %s AND p.product_id != %s
-                    ORDER BY p.rating_rate DESC
-                    LIMIT %s;
-                """, (sub_id, product_id, limit))
-            else:
-                cursor.execute("""
-                    SELECT p.product_id, p.title, p.brand, p.model_number, p.current_price,
-                           p.mrp_inr, p.image_url, p.rating_rate, c.name AS subcategory_name
-                    FROM products p
-                    JOIN categories c ON p.category_id = c.category_id
-                    WHERE p.category_id = %s AND p.product_id != %s
-                    ORDER BY p.rating_rate DESC
-                    LIMIT %s;
-                """, (cat_id, product_id, limit))
-
-            from services.image_normalizer import normalize_product_dict
-            rows = cursor.fetchall()
-            return [normalize_product_dict(r) for r in rows]
+            cat_id = prod.get('category_id')
+            all_prods = CatalogFallbackService.get_products()
+            compatible = [
+                normalize_product_dict(dict(p)) for p in all_prods
+                if p['product_id'] != product_id and p.get('category_id') == cat_id
+            ][:limit]
+            return compatible

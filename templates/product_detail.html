@@ -457,7 +457,15 @@
             <strong style="font-size: 0.95rem; color: #0f172a;">{{ rev.headline }}</strong>
           </div>
           <span style="font-size: 0.78rem; color: #94a3b8;">
-            {{ rev.created_at.strftime('%d %b %Y') if rev.created_at else 'Recently' }}
+            {% if rev.created_at %}
+              {% if rev.created_at.strftime is defined %}
+                {{ rev.created_at.strftime('%d %b %Y') }}
+              {% else %}
+                {{ rev.created_at }}
+              {% endif %}
+            {% else %}
+              Recently
+            {% endif %}
           </span>
         </div>
         <p style="font-size: 0.88rem; color: #334155; line-height: 1.5; margin: 0 0 0.6rem;">
