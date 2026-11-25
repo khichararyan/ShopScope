@@ -111,8 +111,11 @@ def fetch_comparison_data(product_ids):
                 p['lowest_retailer_price'] = ret_listings[0]['selling_price'] if ret_listings else None
     except Exception:
         from services.catalog_fallback_service import CatalogFallbackService
-        products = [dict(CatalogFallbackService.get_product_by_id(pid)) for pid in product_ids]
-        products = [p for p in products if p]
+        products = []
+        for pid in product_ids:
+            p = CatalogFallbackService.get_product_by_id(pid)
+            if p:
+                products.append(dict(p))
         if not products:
             return [], None, {}
         history_map = {}

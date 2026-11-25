@@ -207,11 +207,41 @@ def normalize_product_dict(raw: Dict[str, Any]) -> Dict[str, Any]:
         stock_status = 'In Stock' if in_stock else 'Out of Stock'
 
     # URL validation using ProductLinkValidator
+    from services.product_link_validator import ProductLinkValidator, RETAILER_NAMES
     raw_url = (raw.get('product_url') or raw.get('url') or '').strip()
     ret_code = raw.get('retailer_code')
     link_info = ProductLinkValidator.validate_link(raw_url, retailer_code=ret_code, product_title=title, variant_details=variant)
     valid_url = link_info.get('is_safe_to_visit', False)
     clean_url = link_info.get('clean_url', '') if valid_url else ''
+
+    # If the primary URL is not valid or unavailable, inspect candidate retailer listings to promote an authentic working store link
+    if not valid_url:
+        candidate_listings = []
+        best_deal = raw.get('best_deal')
+        if best_deal and isinstance(best_deal, dict):
+            candidate_listings.append(best_deal)
+        if isinstance(raw.get('listings'), list):
+            candidate_listings.extend(raw.get('listings'))
+        if isinstance(raw.get('retailer_listings'), list):
+            candidate_listings.extend(raw.get('retailer_listings'))
+
+        for cand in candidate_listings:
+            cand_code = cand.get('retailer_code')
+            # If item already has a specific retailer assigned and it's a retailer listing, preserve that retailer
+            if raw.get('retailer_product_id') and ret_code and ret_code != 'shopscope' and cand_code != ret_code:
+                continue
+            cand_url = (cand.get('product_url') or cand.get('clean_url') or cand.get('url') or '').strip()
+            if cand_url:
+                cand_info = ProductLinkValidator.validate_link(cand_url, retailer_code=cand_code, product_title=title, variant_details=variant)
+                if cand_info.get('is_safe_to_visit'):
+                    valid_url = True
+                    clean_url = cand_info.get('clean_url', cand_url)
+                    link_info = cand_info
+                    if not ret_code or ret_code == 'shopscope' or not raw.get('retailer_product_id'):
+                        ret_code = cand_code
+                        raw['retailer_code'] = cand_code
+                        raw['retailer_name'] = cand.get('retailer_name') or RETAILER_NAMES.get(cand_code, 'Retailer')
+                    break
 
     # Data source
     ds = raw.get('data_source') or ('demo_sample' if raw.get('is_demo') else 'authorised_feed')

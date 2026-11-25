@@ -23,7 +23,15 @@ class CSVAnalyzer:
         if column_name not in df.columns:
             raise ValueError(f"Column '{column_name}' not found in dataset.")
 
-        series = pd.to_numeric(df[column_name], errors='coerce').dropna()
+        raw_series = df[column_name]
+        if pd.api.types.is_numeric_dtype(raw_series):
+            series = raw_series.dropna()
+        else:
+            cleaned = raw_series.dropna().astype(str).str.strip().str.replace(r'[$€£¥₹,% ]', '', regex=True)
+            cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
+            cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+            series = pd.to_numeric(cleaned, errors='coerce').dropna()
+
         n = len(series)
         if n == 0:
             return None
@@ -184,8 +192,16 @@ class CSVAnalyzer:
         # Convert any potential string numbers
         clean_num_df = pd.DataFrame()
         for col in df.columns:
-            converted = pd.to_numeric(df[col], errors='coerce')
-            if converted.notna().sum() > (len(df) * 0.6) and converted.nunique() > 1:
+            raw_c = df[col]
+            if pd.api.types.is_numeric_dtype(raw_c):
+                converted = pd.to_numeric(raw_c, errors='coerce')
+            else:
+                cleaned = raw_c.dropna().astype(str).str.strip().str.replace(r'[$€£¥₹,% ]', '', regex=True)
+                cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
+                cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+                converted = pd.to_numeric(cleaned, errors='coerce')
+
+            if converted.notna().sum() > (len(df) * 0.5) and converted.nunique() > 1:
                 clean_num_df[col] = converted
 
         if clean_num_df.shape[1] < 2:

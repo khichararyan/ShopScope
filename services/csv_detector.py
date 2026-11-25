@@ -17,7 +17,7 @@ class CSVDetector:
     Intelligent CSV schema detector and data profiler using Pandas and NumPy.
     """
 
-    SUPPORTED_ENCODINGS = ['utf-8', 'utf-8-sig', 'latin-1', 'cp1252', 'iso-8859-1']
+    SUPPORTED_ENCODINGS = ['utf-8-sig', 'utf-8', 'latin-1', 'cp1252', 'iso-8859-1']
     POSSIBLE_DELIMITERS = [',', ';', '\t', '|']
 
     DOMAIN_KEYWORDS = {
@@ -52,8 +52,16 @@ class CSVDetector:
     def detect_encoding_and_delimiter(cls, file_path):
         """
         Detects the best matching encoding and delimiter for a CSV file.
+        Gracefully handles empty files, BOM prefixes, and diverse delimiters.
         """
-        best_encoding = 'utf-8'
+        if not os.path.exists(file_path):
+            raise FileNotFoundError(f"File not found: {file_path}")
+
+        file_size = os.path.getsize(file_path)
+        if file_size == 0:
+            raise ValueError("The uploaded CSV file is empty (0 bytes). Please upload a CSV file with data.")
+
+        best_encoding = 'utf-8-sig'
         best_delimiter = ','
         
         # 1. Detect encoding
@@ -61,8 +69,8 @@ class CSVDetector:
         for enc in cls.SUPPORTED_ENCODINGS:
             try:
                 with open(file_path, 'r', encoding=enc) as f:
-                    sample = f.read(4096)
-                    if sample:
+                    sample = f.read(8192)
+                    if sample and sample.strip():
                         best_encoding = enc
                         raw_bytes = sample
                         break
@@ -72,18 +80,30 @@ class CSVDetector:
         if raw_bytes is None:
             best_encoding = 'latin-1'
             with open(file_path, 'r', encoding=best_encoding, errors='replace') as f:
-                raw_bytes = f.read(4096)
+                raw_bytes = f.read(8192)
 
-        # 2. Sniff delimiter
+        if not raw_bytes or not raw_bytes.strip():
+            raise ValueError("The CSV file contains no readable content. Please upload a populated dataset.")
+
+        # 2. Sniff delimiter with sniffer and resilient line-by-line fallback
         try:
             sniffer = csv.Sniffer()
             dialect = sniffer.sniff(raw_bytes, delimiters=',;\t|')
             best_delimiter = dialect.delimiter
         except Exception:
-            # Fallback delimiter counting
-            counts = {d: raw_bytes.count(d) for d in cls.POSSIBLE_DELIMITERS}
-            best_delimiter = max(counts, key=counts.get) if counts else ','
-            if counts.get(best_delimiter, 0) == 0:
+            # Smart line-by-line delimiter sniffing fallback
+            lines = [l for l in raw_bytes.splitlines() if l.strip()][:15]
+            if lines:
+                scores = {}
+                for d in cls.POSSIBLE_DELIMITERS:
+                    line_counts = [l.count(d) for l in lines]
+                    # Give bonus if delimiter appears equally across all sampled lines
+                    if min(line_counts) > 0 and (max(line_counts) == min(line_counts)):
+                        scores[d] = line_counts[0] * 100
+                    else:
+                        scores[d] = sum(line_counts)
+                best_delimiter = max(scores, key=scores.get) if scores and max(scores.values()) > 0 else ','
+            else:
                 best_delimiter = ','
 
         return best_encoding, best_delimiter
@@ -91,33 +111,93 @@ class CSVDetector:
     @classmethod
     def load_dataframe(cls, file_path):
         """
-        Loads CSV into a Pandas DataFrame safely with fallback handling.
+        Loads CSV into a Pandas DataFrame safely with encoding fallback,
+        header sanitization, and intelligent numeric column coercion (currency, commas, percentages).
         """
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
-            
-        encoding, delimiter = cls.detect_encoding_and_delimiter(file_path)
-        
-        try:
-            df = pd.read_csv(
-                file_path,
-                encoding=encoding,
-                sep=delimiter,
-                on_bad_lines='skip',
-                low_memory=False
-            )
-        except Exception as e:
-            # Last-ditch fallback
-            df = pd.read_csv(
-                file_path,
-                encoding='latin-1',
-                sep=None,
-                engine='python',
-                on_bad_lines='skip'
-            )
 
-        # Strip whitespace from string column names
-        df.columns = [str(col).strip() for col in df.columns]
+        encoding, delimiter = cls.detect_encoding_and_delimiter(file_path)
+
+        df = None
+        # Attempt primary and fallback engines
+        for enc in [encoding, 'utf-8-sig', 'utf-8', 'latin-1', 'cp1252']:
+            for sep in [delimiter, ',', ';', '\t', None]:
+                try:
+                    df = pd.read_csv(
+                        file_path,
+                        encoding=enc,
+                        sep=sep,
+                        engine='python' if sep is None else 'c',
+                        on_bad_lines='skip',
+                        low_memory=False
+                    )
+                    if df is not None and not df.empty:
+                        encoding = enc
+                        delimiter = sep or ','
+                        break
+                except Exception:
+                    continue
+            if df is not None and not df.empty:
+                break
+
+        if df is None:
+            try:
+                df = pd.read_csv(
+                    file_path,
+                    encoding='latin-1',
+                    sep=None,
+                    engine='python',
+                    on_bad_lines='skip'
+                )
+            except Exception as e:
+                raise ValueError(f"Could not parse CSV file: {e}")
+
+        # Clean column names (strip BOM, surrounding quotes, and leading/trailing whitespace)
+        clean_cols = []
+        for i, col in enumerate(df.columns):
+            c_str = str(col).replace('\ufeff', '').strip().strip('"').strip("'")
+            if not c_str:
+                c_str = f"Unnamed_{i+1}"
+            clean_cols.append(c_str)
+        df.columns = clean_cols
+
+        # Drop rows that are completely NaN or whitespace
+        df = df.dropna(how='all')
+        if len(df) == 0:
+            raise ValueError("The uploaded dataset contains headers but has no data rows.")
+
+        # Intelligent Numeric Coercion:
+        # Detect numbers formatted with currency signs ($ ₹ € £ ¥ Rs. INR), commas (1,250), percentages (15%), or accounting parens
+        for col in df.columns:
+            series = df[col]
+            if pd.api.types.is_numeric_dtype(series):
+                continue
+
+            non_null = series.dropna()
+            if len(non_null) == 0:
+                continue
+
+            str_vals = non_null.astype(str).str.strip()
+            # Clean common currency prefixes, suffixes, commas, percentages, and whitespace
+            cleaned = str_vals.str.replace(r'[$€£¥₹]', '', regex=True)
+            cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
+            cleaned = cleaned.str.replace(r'[,\s%]', '', regex=True)
+            # Accounting parentheses for negative numbers e.g. (123.45) -> -123.45
+            cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+
+            coerced = pd.to_numeric(cleaned, errors='coerce')
+            valid_ratio = coerced.notnull().sum() / len(non_null)
+
+            # If >= 70% of non-null values parse cleanly as numbers, coerce the entire column
+            if valid_ratio >= 0.70:
+                full_str = df[col].astype(str).str.strip()
+                full_cleaned = full_str.str.replace(r'[$€£¥₹]', '', regex=True)
+                full_cleaned = full_cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
+                full_cleaned = full_cleaned.str.replace(r'[,\s%]', '', regex=True)
+                full_cleaned = full_cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+                df[col] = pd.to_numeric(full_cleaned, errors='coerce')
+
         return df, encoding, delimiter
 
     @classmethod
@@ -176,6 +256,17 @@ class CSVDetector:
             if set(non_null.unique()).issubset({0, 1}) and total_valid > 5:
                 return 'categorical'
             return 'numerical'
+
+        # Check if string/object column contains formatted numbers
+        if series.dtype == 'object' or isinstance(series.dtype, pd.StringDtype) or str(series.dtype) in ('str', 'string'):
+            cleaned = non_null.astype(str).str.strip().str.replace(r'[$€£¥₹,% ]', '', regex=True)
+            cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
+            cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+            coerced = pd.to_numeric(cleaned, errors='coerce')
+            if coerced.notnull().sum() / total_valid >= 0.70:
+                if is_id_name and unique_ratio == 1.0:
+                    return 'identifier'
+                return 'numerical'
 
         # 4. Categorical vs Text check
         if unique_ratio < 0.4 or unique_count <= 40:

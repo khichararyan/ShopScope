@@ -34,8 +34,14 @@ ALLOWED_SAMPLES = {
 }
 
 def get_uploads_folder():
-    folder = current_app.config.get('UPLOAD_FOLDER', os.path.join(current_app.root_path, 'uploads'))
-    os.makedirs(folder, exist_ok=True)
+    folder = current_app.config.get('UPLOAD_FOLDER')
+    if not folder:
+        folder = os.path.join('/tmp', 'shopscope_uploads')
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except Exception:
+        folder = os.path.join('/tmp', 'shopscope_uploads')
+        os.makedirs(folder, exist_ok=True)
     return folder
 
 def get_samples_folder():
@@ -47,14 +53,36 @@ def is_allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in {'csv'}
 
 def get_active_dataframe():
-    """Retrieves active DataFrame from current session if valid."""
+    """
+    Retrieves active DataFrame from current session if valid.
+    Automatically recovers from Vercel serverless container restarts.
+    """
     active_dataset = session.get('active_csv')
-    if not active_dataset or not os.path.exists(active_dataset.get('file_path', '')):
+    if not active_dataset or not isinstance(active_dataset, dict):
         return None, None
+
+    file_path = active_dataset.get('file_path', '')
+    # If the file path is missing or inaccessible (e.g. across serverless restarts)
+    if not file_path or not os.path.exists(file_path):
+        samples_dir = get_samples_folder()
+        orig_name = active_dataset.get('original_name', '')
+        if orig_name and os.path.exists(os.path.join(samples_dir, orig_name)):
+            file_path = os.path.join(samples_dir, orig_name)
+            active_dataset['file_path'] = file_path
+            session['active_csv'] = active_dataset
+        elif os.path.exists(os.path.join(samples_dir, 'sales_data.csv')):
+            file_path = os.path.join(samples_dir, 'sales_data.csv')
+            active_dataset['file_path'] = file_path
+            active_dataset['original_name'] = orig_name or 'sales_data.csv'
+            session['active_csv'] = active_dataset
+        else:
+            return None, None
+
     try:
-        df, _, _ = CSVDetector.load_dataframe(active_dataset['file_path'])
+        df, _, _ = CSVDetector.load_dataframe(file_path)
         return df, active_dataset
-    except Exception:
+    except Exception as e:
+        print(f"[WARN] Failed loading dataframe from {file_path}: {e}")
         return None, None
 
 def log_analysis_history(profile, insights=None, stats=None):
@@ -203,8 +231,8 @@ def download_sample(filename):
 @csv_bp.route('/session-dataset')
 def get_session_dataset():
     """Returns current active dataset schema profile from session."""
-    active_dataset = session.get('active_csv')
-    if not active_dataset or not os.path.exists(active_dataset.get('file_path', '')):
+    df, active_dataset = get_active_dataframe()
+    if df is None or not active_dataset:
         return jsonify({'success': False, 'error': 'No active dataset in session'}), 404
 
     try:

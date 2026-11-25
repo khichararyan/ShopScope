@@ -185,38 +185,79 @@ class RetailerSearchService:
             LIMIT %s OFFSET %s;
         """
 
-        with get_db_cursor(commit=False, dictionary=True) as cursor:
-            cursor.execute(count_sql, params)
-            total_count = cursor.fetchone()['total_count']
+        try:
+            with get_db_cursor(commit=False, dictionary=True) as cursor:
+                cursor.execute(count_sql, params)
+                total_count = cursor.fetchone()['total_count']
 
-            cursor.execute(retailer_count_sql, params)
-            retailer_counts = {row['retailer_code']: row['store_count'] for row in cursor.fetchall()}
+                cursor.execute(retailer_count_sql, params)
+                retailer_counts = {row['retailer_code']: row['store_count'] for row in cursor.fetchall()}
 
+                offset = (page - 1) * limit
+                cursor.execute(data_sql, params + [limit, offset])
+                rows = cursor.fetchall()
+
+                # Query distinct brands and subcategories for active filter facets
+                cursor.execute("""
+                    SELECT DISTINCT p.brand, COUNT(rp.retailer_product_id) AS item_count
+                    FROM retailer_products rp
+                    JOIN products p ON rp.product_id = p.product_id
+                    WHERE p.is_demo = FALSE AND p.brand IS NOT NULL AND p.brand != ''
+                    GROUP BY p.brand
+                    ORDER BY item_count DESC;
+                """)
+                available_brands = cursor.fetchall()
+
+                cursor.execute("""
+                    SELECT s.subcategory_id, s.name, s.slug, COUNT(rp.retailer_product_id) AS item_count
+                    FROM retailer_products rp
+                    JOIN products p ON rp.product_id = p.product_id
+                    JOIN subcategories s ON p.subcategory_id = s.subcategory_id
+                    WHERE p.is_demo = FALSE
+                    GROUP BY s.subcategory_id, s.name, s.slug
+                    ORDER BY item_count DESC;
+                """)
+                available_subcategories = cursor.fetchall()
+        except Exception:
+            from services.catalog_fallback_service import CatalogFallbackService
+            fallback_filters = {
+                'q': query or '',
+                'category': category or 'all',
+                'subcategory': subcategory or 'all',
+                'brand': brand or 'all',
+                'min_price': min_price or '',
+                'max_price': max_price or '',
+                'sort': sort or 'featured'
+            }
+            fb_products = CatalogFallbackService.get_products(fallback_filters)
+            rows = []
+            retailer_counts = {}
+            for p in fb_products:
+                for l in p.get('listings', []):
+                    code = l.get('retailer_code')
+                    if retailers and code not in retailers:
+                        continue
+                    r_item = dict(p)
+                    r_item.update(l)
+                    r_item['retailer_product_id'] = p['product_id'] * 10 + (1 if code == 'amazon_in' else (2 if code == 'flipkart' else (3 if code == 'croma' else 4)))
+                    r_item['retailer_sku'] = l.get('sku', f"SKU-{p['product_id']}")
+                    r_item['selling_price'] = l.get('selling_price', p.get('current_price', 0))
+                    r_item['product_url'] = l.get('product_url', '')
+                    r_item['retailer_code'] = code
+                    r_item['retailer_name'] = l.get('retailer_name', code.title())
+                    r_item['is_safe_to_visit'] = l.get('is_safe_to_visit', False)
+                    r_item['is_valid_url'] = l.get('is_valid_url', False)
+                    r_item['link_status'] = l.get('link_status', 'unavailable')
+                    r_item['link_status_label'] = l.get('link_status_label', 'Product link unavailable')
+                    r_item['link_tooltip'] = l.get('link_tooltip', 'Product link unavailable')
+                    rows.append(r_item)
+                    retailer_counts[code] = retailer_counts.get(code, 0) + 1
+
+            total_count = len(rows)
             offset = (page - 1) * limit
-            cursor.execute(data_sql, params + [limit, offset])
-            rows = cursor.fetchall()
-
-            # Query distinct brands and subcategories for active filter facets
-            cursor.execute("""
-                SELECT DISTINCT p.brand, COUNT(rp.retailer_product_id) AS item_count
-                FROM retailer_products rp
-                JOIN products p ON rp.product_id = p.product_id
-                WHERE p.is_demo = FALSE AND p.brand IS NOT NULL AND p.brand != ''
-                GROUP BY p.brand
-                ORDER BY item_count DESC;
-            """)
-            available_brands = cursor.fetchall()
-
-            cursor.execute("""
-                SELECT s.subcategory_id, s.name, s.slug, COUNT(rp.retailer_product_id) AS item_count
-                FROM retailer_products rp
-                JOIN products p ON rp.product_id = p.product_id
-                JOIN subcategories s ON p.subcategory_id = s.subcategory_id
-                WHERE p.is_demo = FALSE
-                GROUP BY s.subcategory_id, s.name, s.slug
-                ORDER BY item_count DESC;
-            """)
-            available_subcategories = cursor.fetchall()
+            rows = rows[offset:offset + limit]
+            available_brands = [{'brand': b['brand'], 'item_count': b['brand_count']} for b in CatalogFallbackService.get_brands()]
+            available_subcategories = [{'subcategory_id': c['category_id'], 'name': c['name'], 'slug': c['slug'], 'item_count': c['product_count']} for c in CatalogFallbackService.get_categories()]
 
         # 5. Format Result Items & Deduplicate
         from services.image_normalizer import normalize_product_dict
