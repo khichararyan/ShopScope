@@ -233,7 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `<span class="badge" style="background: rgba(16, 185, 129, 0.9); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;" title="Verified live retailer product"><i class="fa-solid fa-circle-check"></i> Verified Store</span>`
         : `<span class="badge" style="background: rgba(100, 116, 139, 0.85); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;" title="Sample catalog product"><i class="fa-solid fa-flask"></i> Sample Item</span>`;
 
-      const subcatBadge = p.subcategory_name
+      const subcatBadge = (p.subcategory_name && p.subcategory_name !== p.category_name)
         ? `<span class="badge" style="background: rgba(14, 165, 233, 0.9); color: #fff; font-size: 0.65rem; border-radius: 4px; padding: 2px 6px;">${escapeHTML(p.subcategory_name)}</span>`
         : '';
 

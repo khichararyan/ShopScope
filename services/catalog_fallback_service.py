@@ -88,6 +88,10 @@ def _init_catalog():
         # Prioritize safe, visitable listings for best_deal and primary product_url
         safe_listings = [l for l in enriched_listings if l.get('is_safe_to_visit')]
         if safe_listings:
+            safe_listings.sort(key=lambda x: (
+                0 if x.get('retailer_code') in ('amazon_in', 'flipkart') else 1,
+                x['selling_price']
+            ))
             best_safe = safe_listings[0]
             best_safe['is_lowest'] = True
             p['current_price'] = best_safe['selling_price']

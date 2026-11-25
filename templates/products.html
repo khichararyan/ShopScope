@@ -119,7 +119,7 @@
           <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
             <input type="radio" name="retailer_filter" value="{{ r.retailer_code }}" {% if filters.retailer == r.retailer_code %}checked{% endif %}>
             <span>{{ r.name }}</span>
-            {% if r.status in ('active', 'demo_sample') %}
+            {% if r.status in ('active', 'demo_sample', 'connected', 'live') %}
               <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-size: 0.65rem; margin-left: auto;">Live</span>
             {% else %}
               <span class="badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; font-size: 0.65rem; margin-left: auto;">Standby</span>
@@ -348,10 +348,10 @@
                data-title="{{ p.title }}">
             <div class="card-img-wrap">
               <div style="position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2;">
-                <span class="badge badge-primary card-cat-badge" style="text-transform: capitalize;">
+                <span class="badge badge-primary card-cat-badge" style="text-transform: capitalize; font-size: 0.68rem; padding: 2px 7px; border-radius: 4px;">
                   {{ p.category_name }}
                 </span>
-                {% if p.subcategory_name %}
+                {% if p.subcategory_name and p.subcategory_name != p.category_name %}
                 <span class="badge" style="background: rgba(14, 165, 233, 0.9); color: #fff; font-size: 0.65rem; border-radius: 4px; padding: 2px 6px;">
                   {{ p.subcategory_name }}
                 </span>

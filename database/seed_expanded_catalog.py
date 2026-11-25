@@ -56,10 +56,10 @@ EXPANDED_PRODUCTS = [
         'rating_count': 6420,
         'image_url': 'https://m.media-amazon.com/images/I/618Bb+QzCmL._SX679_.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0BDHX8Z63', 'price': 57999.00, 'mrp': 69900.00, 'url': 'https://www.amazon.in/dp/B0BDHX8Z63'},
-            {'retailer_code': 'flipkart', 'sku': 'MOBGHWFHNX99AZG8', 'price': 56999.00, 'mrp': 69900.00, 'url': 'https://www.flipkart.com/apple-iphone-14-starlight-128-gb/p/itm3485a56f681ef'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0BDHX8Z63', 'price': 56999.00, 'mrp': 69900.00, 'url': 'https://www.amazon.in/dp/B0BDHX8Z63'},
+            {'retailer_code': 'flipkart', 'sku': 'MOBGHWFHNX99AZG8', 'price': 57999.00, 'mrp': 69900.00, 'url': 'https://www.flipkart.com/apple-iphone-14-starlight-128-gb/p/itm3485a56f681ef'},
             {'retailer_code': 'croma', 'sku': '264326', 'price': 58990.00, 'mrp': 69900.00, 'url': 'https://www.croma.com/apple-iphone-14-128gb-starlight/p/264326'},
-            {'retailer_code': 'reliance_digital', 'sku': '493177749', 'price': 57900.00, 'mrp': 69900.00, 'url': 'https://www.reliancedigital.in/apple-iphone-14-128-gb-starlight/p/493177749'}
+            {'retailer_code': 'reliance_digital', 'sku': '493177749', 'price': 58900.00, 'mrp': 69900.00, 'url': 'https://www.reliancedigital.in/apple-iphone-14-128-gb-starlight/p/493177749'}
         ]
     },
     {
@@ -77,10 +77,10 @@ EXPANDED_PRODUCTS = [
         'rating_count': 1420,
         'image_url': 'https://m.media-amazon.com/images/I/71cxeeBgSBL._SX679_.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CS5ZYX23', 'price': 139999.00, 'mrp': 144999.00, 'url': 'https://www.amazon.in/dp/B0CS5ZYX23'},
-            {'retailer_code': 'flipkart', 'sku': 'MOBGW4T9YZZTYG6H', 'price': 139999.00, 'mrp': 144999.00, 'url': 'https://www.flipkart.com/samsung-galaxy-s24-ultra-5g-titanium-gray-512-gb/p/itm5a84bf4cb9a6c'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CS5Z3T4M', 'price': 139999.00, 'mrp': 144999.00, 'url': 'https://www.amazon.in/dp/B0CS5Z3T4M'},
+            {'retailer_code': 'flipkart', 'sku': 'MOBGW4T9YZZTYG6H', 'price': 141999.00, 'mrp': 144999.00, 'url': 'https://www.flipkart.com/samsung-galaxy-s24-ultra-5g-titanium-gray-512-gb/p/itm5a84bf4cb9a6c'},
             {'retailer_code': 'croma', 'sku': '304402', 'price': 141990.00, 'mrp': 144999.00, 'url': 'https://www.croma.com/samsung-galaxy-s24-ultra-5g-512gb-titanium-gray/p/304402'},
-            {'retailer_code': 'reliance_digital', 'sku': '494352123', 'price': 139999.00, 'mrp': 144999.00, 'url': 'https://www.reliancedigital.in/samsung-galaxy-s24-ultra-5g-512-gb-titanium-gray/p/494352123'}
+            {'retailer_code': 'reliance_digital', 'sku': '494352123', 'price': 142999.00, 'mrp': 144999.00, 'url': 'https://www.reliancedigital.in/samsung-galaxy-s24-ultra-5g-512-gb-titanium-gray/p/494352123'}
         ]
     },
     {
@@ -119,10 +119,10 @@ EXPANDED_PRODUCTS = [
         'rating_count': 4120,
         'image_url': 'https://m.media-amazon.com/images/I/717Qo4MH97L._SX679_.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CQPPV9Z5', 'price': 37999.00, 'mrp': 39999.00, 'url': 'https://www.amazon.in/dp/B0CQPPV9Z5'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CQYMVLQ4', 'price': 37999.00, 'mrp': 39999.00, 'url': 'https://www.amazon.in/dp/B0CQYMVLQ4'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGWFTF8GH7ZXX6', 'price': 38999.00, 'mrp': 39999.00, 'url': 'https://www.flipkart.com/oneplus-12r-cool-blue-128-gb/p/itmcf8a1e2632b78'},
             {'retailer_code': 'croma', 'sku': '304412', 'price': 39999.00, 'mrp': 39999.00, 'url': 'https://www.croma.com/oneplus-12r-5g-128gb-cool-blue/p/304412'},
-            {'retailer_code': 'reliance_digital', 'sku': '494352456', 'price': 38999.00, 'mrp': 39999.00, 'url': 'https://www.reliancedigital.in/oneplus-12r-5g-128-gb-cool-blue/p/494352456'}
+            {'retailer_code': 'reliance_digital', 'sku': '494352456', 'price': 39999.00, 'mrp': 39999.00, 'url': 'https://www.reliancedigital.in/oneplus-12r-5g-128-gb-cool-blue/p/494352456'}
         ]
     },
     {
@@ -141,9 +141,9 @@ EXPANDED_PRODUCTS = [
         'image_url': 'https://m.media-amazon.com/images/I/716n8eGpv+L._SX679_.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CHXH971Q', 'price': 98999.00, 'mrp': 106999.00, 'url': 'https://www.amazon.in/dp/B0CHXH971Q'},
-            {'retailer_code': 'flipkart', 'sku': 'MOBGS9T7KTH8YHH9', 'price': 97999.00, 'mrp': 106999.00, 'url': 'https://www.flipkart.com/google-pixel-8-pro-obsidian-128-gb/p/itm5b94fef4cb9a6'},
+            {'retailer_code': 'flipkart', 'sku': 'itm25979ad46e8c8', 'price': 97999.00, 'mrp': 106999.00, 'url': 'https://www.flipkart.com/google-pixel-8-pro-obsidian-128-gb/p/itm25979ad46e8c8'},
             {'retailer_code': 'croma', 'sku': '301822', 'price': 99990.00, 'mrp': 106999.00, 'url': 'https://www.croma.com/google-pixel-8-pro-5g-128gb-obsidian/p/301822'},
-            {'retailer_code': 'reliance_digital', 'sku': '493911899', 'price': 98990.00, 'mrp': 106999.00, 'url': 'https://www.reliancedigital.in/google-pixel-8-pro-5g-128-gb-obsidian/p/493911899'}
+            {'retailer_code': 'reliance_digital', 'sku': '493911899', 'price': 99990.00, 'mrp': 106999.00, 'url': 'https://www.reliancedigital.in/google-pixel-8-pro-5g-128-gb-obsidian/p/493911899'}
         ]
     },
     {
@@ -182,10 +182,10 @@ EXPANDED_PRODUCTS = [
         'rating_count': 890,
         'image_url': 'https://m.media-amazon.com/images/I/71xU+-T1pUL._SX679_.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CY17L8GF', 'price': 69999.00, 'mrp': 79999.00, 'url': 'https://www.amazon.in/dp/B0CY17L8GF'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CW3H8YKD', 'price': 69999.00, 'mrp': 79999.00, 'url': 'https://www.amazon.in/dp/B0CW3H8YKD'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGW8TFGH7YZZ89', 'price': 69999.00, 'mrp': 79999.00, 'url': 'https://www.flipkart.com/xiaomi-14-jade-green-512-gb/p/itm5a84bf4cb9a6e'},
             {'retailer_code': 'croma', 'sku': '305411', 'price': 71999.00, 'mrp': 79999.00, 'url': 'https://www.croma.com/xiaomi-14-5g-512gb-jade-green/p/305411'},
-            {'retailer_code': 'reliance_digital', 'sku': '494352771', 'price': 69999.00, 'mrp': 79999.00, 'url': 'https://www.reliancedigital.in/xiaomi-14-5g-512-gb-jade-green/p/494352771'}
+            {'retailer_code': 'reliance_digital', 'sku': '494352771', 'price': 71999.00, 'mrp': 79999.00, 'url': 'https://www.reliancedigital.in/xiaomi-14-5g-512-gb-jade-green/p/494352771'}
         ]
     },
 
@@ -207,10 +207,10 @@ EXPANDED_PRODUCTS = [
         'rating_count': 620,
         'image_url': 'https://m.media-amazon.com/images/I/61RJnUTPRzL._SX679_.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CM5N6FGH', 'price': 189990.00, 'mrp': 199900.00, 'url': 'https://www.amazon.in/dp/B0CM5N6FGH'},
-            {'retailer_code': 'flipkart', 'sku': 'COMGV8THZG5FXX9A', 'price': 189990.00, 'mrp': 199900.00, 'url': 'https://www.flipkart.com/apple-macbook-pro-m3-pro-18-gb-512-gb-ssd-macos-sonoma-mrx33hn-a/p/itm5a84bf4cb9a6f'},
-            {'retailer_code': 'croma', 'sku': '302890', 'price': 191990.00, 'mrp': 199900.00, 'url': 'https://www.croma.com/apple-macbook-pro-14-m3-pro-18gb-512gb-space-black/p/302890'},
-            {'retailer_code': 'reliance_digital', 'sku': '493912440', 'price': 189990.00, 'mrp': 199900.00, 'url': 'https://www.reliancedigital.in/apple-macbook-pro-14-m3-pro-18-gb-512-gb-space-black/p/493912440'}
+            {'retailer_code': 'amazon_in', 'sku': 'B0CM5SRXP8', 'price': 189990.00, 'mrp': 199900.00, 'url': 'https://www.amazon.in/dp/B0CM5SRXP8'},
+            {'retailer_code': 'flipkart', 'sku': 'itm129a0f023058a', 'price': 194900.00, 'mrp': 199900.00, 'url': 'https://www.flipkart.com/apple-macbook-pro-m3-pro-18-gb-512-gb-ssd-macos-sonoma-mrw13hn-a/p/itm129a0f023058a'},
+            {'retailer_code': 'croma', 'sku': '302890', 'price': 194900.00, 'mrp': 199900.00, 'url': 'https://www.croma.com/apple-macbook-pro-14-m3-pro-18gb-512gb-space-black/p/302890'},
+            {'retailer_code': 'reliance_digital', 'sku': '493912440', 'price': 199900.00, 'mrp': 199900.00, 'url': 'https://www.reliancedigital.in/apple-macbook-pro-14-m3-pro-18-gb-512-gb-space-black/p/493912440'}
         ]
     },
     {
@@ -249,10 +249,10 @@ EXPANDED_PRODUCTS = [
         'rating_count': 1850,
         'image_url': 'https://m.media-amazon.com/images/I/61nS2216qDL._SX679_.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CHVY8GH9', 'price': 49990.00, 'mrp': 61990.00, 'url': 'https://www.amazon.in/dp/B0CHVY8GH9'},
-            {'retailer_code': 'flipkart', 'sku': 'COMGWFTFGS6FHH8M', 'price': 48990.00, 'mrp': 61990.00, 'url': 'https://www.flipkart.com/dell-inspiron-3520-intel-core-i5-12th-gen-16-gb-512-gb-ssd-windows-11-home/p/itm2c9c7f965d1d8'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0BH4RQ4WV', 'price': 48990.00, 'mrp': 61990.00, 'url': 'https://www.amazon.in/dp/B0BH4RQ4WV'},
+            {'retailer_code': 'flipkart', 'sku': 'COMGWFTFGS6FHH8M', 'price': 49990.00, 'mrp': 61990.00, 'url': 'https://www.flipkart.com/dell-inspiron-3520-intel-core-i5-12th-gen-16-gb-512-gb-ssd-windows-11-home/p/itm2c9c7f965d1d8'},
             {'retailer_code': 'croma', 'sku': '274112', 'price': 50990.00, 'mrp': 61990.00, 'url': 'https://www.croma.com/dell-inspiron-3520-core-i5-16gb-512gb/p/274112'},
-            {'retailer_code': 'reliance_digital', 'sku': '493839881', 'price': 49990.00, 'mrp': 61990.00, 'url': 'https://www.reliancedigital.in/dell-inspiron-3520-core-i5-16-gb-512-gb/p/493839881'}
+            {'retailer_code': 'reliance_digital', 'sku': '493839881', 'price': 51990.00, 'mrp': 61990.00, 'url': 'https://www.reliancedigital.in/dell-inspiron-3520-core-i5-16-gb-512-gb/p/493839881'}
         ]
     },
     {

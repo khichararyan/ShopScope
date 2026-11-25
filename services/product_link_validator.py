@@ -101,6 +101,30 @@ KNOWN_GENERIC_CATEGORY_FSNS = {
     'itm2b47f7d983e23',  # iPhone 15 Pro
 }
 
+# Known dead / synthetic Reliance Digital SKUs that return "Oops! The page was not found" (404)
+KNOWN_DEAD_RELIANCE_SKUS = {
+    '493912440',  # MacBook Pro 14 M3 Pro dead SKU
+    '494352123',  # S24 Ultra synthetic SKU
+    '493911245',  # S23 FE synthetic SKU
+    '494352456',  # OnePlus 12R synthetic SKU
+    '493911899',  # Pixel 8 Pro synthetic SKU
+    '493911898',  # Pixel 8 synthetic SKU
+    '494352771',  # Xiaomi 14 synthetic SKU
+    '494353220',  # HP Spectre synthetic SKU
+    '493839881',  # Dell Inspiron synthetic SKU
+    '494353440',  # Asus ZenBook synthetic SKU
+    '494353660',  # Acer Swift synthetic SKU
+    '493913220',  # Bose QC Ultra synthetic SKU
+    '493178440',  # Sennheiser Momentum synthetic SKU
+    '494354110',  # boAt Nirvana synthetic SKU
+    '493178990',  # WD Black synthetic SKU
+    '491902330',  # Samsung T7 synthetic SKU
+    '493179220',  # Crucial P3 synthetic SKU
+    '493179550',  # Samsung Odyssey synthetic SKU
+    '491902880',  # Acer Nitro synthetic SKU
+    '492451440',  # Dell S2722QC synthetic SKU
+}
+
 RETAILER_NAMES = {
     'amazon_in': 'Amazon India',
     'flipkart': 'Flipkart',
@@ -430,6 +454,14 @@ class ProductLinkValidator:
             return result
 
         elif code == 'reliance_digital':
+            # Check for known dead/discontinued Reliance Digital SKUs that return 404
+            if identifier in KNOWN_DEAD_RELIANCE_SKUS:
+                result['status'] = 'unavailable'
+                result['status_label'] = 'Product link unavailable'
+                result['is_safe_to_visit'] = False
+                result['reason'] = f'Reliance Digital SKU {identifier} is discontinued or unavailable'
+                return result
+
             # Verify authentic Reliance Digital direct item listing
             if identifier and len(identifier) >= 6:
                 result['is_valid'] = True
