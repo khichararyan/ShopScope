@@ -10,7 +10,9 @@ import time
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple
 from database.db import get_db_cursor
-from services.sql_safety_service import SqlSafetyService, ALLOWED_PRACTICE_TABLES
+from services.sql_safety_service import (
+    SqlSafetyService, ALLOWED_PRACTICE_TABLES, PROTECTED_CORE_TABLES
+)
 
 # Global in-memory audit log buffer for fast display and offline showcase mode
 _QUERY_HISTORY_BUFFER: List[Dict[str, Any]] = []
@@ -136,17 +138,41 @@ PRACTICE_TABLES_SCHEMA = {
 }
 
 
+def clean_mysql_for_sqlite(sql: str) -> str:
+    """Translates MySQL DDL/DML syntax to SQLite compatible syntax for sandbox fallback."""
+    if not sql:
+        return ""
+    cleaned = sql
+    cleaned = re.sub(r'\bINT(?:EGER)?\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bBIGINT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bAUTO_INCREMENT\b', 'AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bENGINE\s*=\s*[A-Za-z0-9_]+\b', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\b(?:DEFAULT\s+)?(?:CHARSET|CHARACTER\s+SET)\s*=?\s*[A-Za-z0-9_]+\b', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bCOLLATE\s*=?\s*[A-Za-z0-9_]+\b', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bUNSIGNED\b', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\bCOMMENT\s+'[^']*'", '', cleaned, flags=re.IGNORECASE)
+    return cleaned.strip()
+
+
 def _get_sqlite_demo_db() -> sqlite3.Connection:
-    """Initializes or returns an in-memory SQLite database preloaded with practice and core sample tables."""
+    """Initializes or returns an in-memory SQLite database preloaded with ALL 24 core and practice tables."""
     global _SQLITE_DEMO_CONN
     if _SQLITE_DEMO_CONN is not None:
         return _SQLITE_DEMO_CONN
 
     conn = sqlite3.connect(':memory:', check_same_thread=False)
     conn.row_factory = sqlite3.Row
+
+    # Register MySQL compatible functions in SQLite
+    conn.create_function("now", 0, lambda: datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    conn.create_function("curdate", 0, lambda: datetime.now().strftime('%Y-%m-%d'))
+    conn.create_function("curtime", 0, lambda: datetime.now().strftime('%H:%M:%S'))
+    conn.create_function("concat", -1, lambda *args: "".join(str(a) if a is not None else "" for a in args))
+    conn.create_function("ifnull", 2, lambda a, b: b if a is None else a)
+
     cursor = conn.cursor()
 
-    # 1. Create and seed Practice Tables
+    # 1. Practice Tables (6)
     cursor.execute("""
         CREATE TABLE practice_departments (
             dept_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -231,11 +257,12 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
         INSERT INTO practice_enrollments (enrollment_id, student_id, course_id, semester, grade) VALUES (?, ?, ?, ?, ?);
     """, PRACTICE_TABLES_SCHEMA['practice_enrollments']['sample_rows'])
 
-    # 2. Also populate sample products, categories, customers in SQLite for exploration
+    # 2. Core ShopScope Tables (18)
     from services.catalog_fallback_service import CatalogFallbackService
     cats = CatalogFallbackService.get_categories()
     prods = CatalogFallbackService.get_products()
 
+    # categories
     cursor.execute("""
         CREATE TABLE categories (
             category_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -248,12 +275,54 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
         cursor.execute("INSERT INTO categories (category_id, name, slug, description) VALUES (?, ?, ?, ?);",
                        (c['category_id'], c['name'], c['slug'], c.get('description', '')))
 
+    # subcategories
+    cursor.execute("""
+        CREATE TABLE subcategories (
+            subcategory_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            slug TEXT NOT NULL,
+            description TEXT,
+            FOREIGN KEY (category_id) REFERENCES categories(category_id)
+        );
+    """)
+    subcat_rows = [
+        (1, 1, 'Smartphones & Mobiles', 'smartphones', 'Flagship and mid-range mobile smartphones'),
+        (2, 2, 'Laptops & Ultrabooks', 'laptops', 'Productivity, ultrabooks, and gaming laptops'),
+        (3, 3, 'Audio & Headphones', 'audio_headphones', 'Over-ear headphones, wireless earbuds, and audio gear'),
+        (4, 4, 'Storage Devices & SSDs', 'storage_devices', 'External hard drives, portable SSDs, and flash memory'),
+        (5, 5, 'Monitors & Displays', 'monitors_displays', 'Gaming, ultrawide, and productivity monitors'),
+        (6, 1, "Flagship Phones", 'flagship_phones', 'Premium flagship mobile smartphones'),
+        (7, 2, "Gaming Laptops", 'gaming_laptops', 'High-performance gaming laptops')
+    ]
+    cursor.executemany("INSERT INTO subcategories (subcategory_id, category_id, name, slug, description) VALUES (?, ?, ?, ?, ?);", subcat_rows)
+
+    # retailers
+    cursor.execute("""
+        CREATE TABLE retailers (
+            retailer_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            retailer_code TEXT UNIQUE NOT NULL,
+            base_url TEXT NOT NULL,
+            connection_status TEXT DEFAULT 'connected'
+        );
+    """)
+    retailer_rows = [
+        (1, 'Amazon India', 'amazon_in', 'https://www.amazon.in', 'connected'),
+        (2, 'Flipkart', 'flipkart', 'https://www.flipkart.com', 'connected'),
+        (3, 'Croma', 'croma', 'https://www.croma.com', 'connected'),
+        (4, 'Reliance Digital', 'reliance_digital', 'https://www.reliancedigital.in', 'connected')
+    ]
+    cursor.executemany("INSERT INTO retailers (retailer_id, name, retailer_code, base_url, connection_status) VALUES (?, ?, ?, ?, ?);", retailer_rows)
+
+    # products
     cursor.execute("""
         CREATE TABLE products (
             product_id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             brand TEXT,
             category_id INTEGER,
+            subcategory_id INTEGER,
             current_price REAL NOT NULL,
             mrp_inr REAL,
             stock_quantity INTEGER DEFAULT 50,
@@ -265,13 +334,39 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     """)
     for p in prods:
         cursor.execute("""
-            INSERT INTO products (product_id, title, brand, category_id, current_price, mrp_inr, stock_quantity, rating_rate, rating_count, is_demo)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-        """, (p['product_id'], p['title'], p.get('brand', 'General'), p.get('category_id', 1),
+            INSERT INTO products (product_id, title, brand, category_id, subcategory_id, current_price, mrp_inr, stock_quantity, rating_rate, rating_count, is_demo)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """, (p['product_id'], p['title'], p.get('brand', 'General'), p.get('category_id', 1), p.get('subcategory_id', 1),
               float(p.get('current_price', 0)), float(p.get('mrp_inr', 0)),
               int(p.get('stock_quantity', 45)), float(p.get('rating_rate', 4.5)),
               int(p.get('rating_count', 120)), 0))
 
+    # retailer_products
+    cursor.execute("""
+        CREATE TABLE retailer_products (
+            retailer_product_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            retailer_id INTEGER NOT NULL,
+            retailer_sku TEXT,
+            product_url TEXT,
+            selling_price REAL NOT NULL,
+            mrp REAL,
+            stock_status TEXT DEFAULT 'in_stock',
+            FOREIGN KEY (product_id) REFERENCES products(product_id),
+            FOREIGN KEY (retailer_id) REFERENCES retailers(retailer_id)
+        );
+    """)
+    rp_rows = [
+        (1, 9, 1, 'B0CM5SRXP8', 'https://www.amazon.in/dp/B0CM5SRXP8', 189990.00, 199990.00, 'in_stock'),
+        (2, 9, 2, 'itm129a0f023058a', 'https://www.flipkart.com/search?q=Apple+MacBook+Pro+14+M3+Pro', 194900.00, 199990.00, 'in_stock'),
+        (3, 9, 4, '493912440', 'https://www.reliancedigital.in/search?q=Apple+MacBook+Pro+14', 189990.00, 199990.00, 'in_stock'),
+        (4, 18, 1, 'B0B7CQ2CHH', 'https://www.amazon.in/dp/B0B7CQ2CHH', 9499.00, 14500.00, 'in_stock'),
+        (5, 18, 4, '493178990', 'https://www.reliancedigital.in/search?q=WD+Black+SN850X+1TB', 9499.00, 14500.00, 'in_stock'),
+        (6, 1, 1, 'B0CHX1W1XY', 'https://www.amazon.in/dp/B0CHX1W1XY', 69900.00, 79900.00, 'in_stock')
+    ]
+    cursor.executemany("INSERT INTO retailer_products (retailer_product_id, product_id, retailer_id, retailer_sku, product_url, selling_price, mrp, stock_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?);", rp_rows)
+
+    # customers
     cursor.execute("""
         CREATE TABLE customers (
             customer_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -284,7 +379,9 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     """)
     cursor.execute("INSERT INTO customers (customer_id, email, first_name, last_name, role) VALUES (1, 'admin@shopscope.com', 'System', 'Admin', 'admin');")
     cursor.execute("INSERT INTO customers (customer_id, email, first_name, last_name, role) VALUES (2, 'student@univ.edu', 'Rahul', 'Sharma', 'customer');")
+    cursor.execute("INSERT INTO customers (customer_id, email, first_name, last_name, role) VALUES (3, 'faculty@univ.edu', 'Dr. Arun', 'Kumar', 'admin');")
 
+    # orders
     cursor.execute("""
         CREATE TABLE orders (
             order_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -297,6 +394,155 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     """)
     cursor.execute("INSERT INTO orders (order_id, customer_id, total_amount, status) VALUES (1, 2, 189990.00, 'completed');")
     cursor.execute("INSERT INTO orders (order_id, customer_id, total_amount, status) VALUES (2, 2, 9499.00, 'processing');")
+
+    # order_items
+    cursor.execute("""
+        CREATE TABLE order_items (
+            order_item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER NOT NULL,
+            price_at_purchase REAL NOT NULL,
+            FOREIGN KEY (order_id) REFERENCES orders(order_id),
+            FOREIGN KEY (product_id) REFERENCES products(product_id)
+        );
+    """)
+    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, price_at_purchase) VALUES (1, 1, 9, 1, 189990.00);")
+    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, price_at_purchase) VALUES (2, 2, 18, 1, 9499.00);")
+
+    # cart_items
+    cursor.execute("""
+        CREATE TABLE cart_items (
+            cart_item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER DEFAULT 1,
+            added_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (customer_id) REFERENCES customers(customer_id),
+            FOREIGN KEY (product_id) REFERENCES products(product_id)
+        );
+    """)
+    cursor.execute("INSERT INTO cart_items (cart_item_id, customer_id, product_id, quantity) VALUES (1, 2, 1, 1);")
+
+    # reviews
+    cursor.execute("""
+        CREATE TABLE reviews (
+            review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            customer_id INTEGER NOT NULL,
+            rating INTEGER NOT NULL,
+            review_text TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (product_id) REFERENCES products(product_id),
+            FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+        );
+    """)
+    cursor.execute("INSERT INTO reviews (review_id, product_id, customer_id, rating, review_text) VALUES (1, 9, 2, 5, 'Exceptional performance with M3 Pro chip. Seamless multitasking.');")
+    cursor.execute("INSERT INTO reviews (review_id, product_id, customer_id, rating, review_text) VALUES (2, 18, 2, 5, 'Super fast load times on PS5 and PC gaming.');")
+
+    # price_history
+    cursor.execute("""
+        CREATE TABLE price_history (
+            history_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            price REAL NOT NULL,
+            recorded_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (product_id) REFERENCES products(product_id)
+        );
+    """)
+    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (1, 9, 199990.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (2, 9, 189990.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (3, 18, 10499.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (4, 18, 9499.00);")
+
+    # retailer_price_history
+    cursor.execute("""
+        CREATE TABLE retailer_price_history (
+            history_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            retailer_product_id INTEGER NOT NULL,
+            price REAL NOT NULL,
+            recorded_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (retailer_product_id) REFERENCES retailer_products(retailer_product_id)
+        );
+    """)
+    cursor.execute("INSERT INTO retailer_price_history (history_id, retailer_product_id, price) VALUES (1, 1, 189990.00);")
+    cursor.execute("INSERT INTO retailer_price_history (history_id, retailer_product_id, price) VALUES (2, 4, 9499.00);")
+
+    # price_alerts
+    cursor.execute("""
+        CREATE TABLE price_alerts (
+            alert_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            target_price REAL NOT NULL,
+            is_active INTEGER DEFAULT 1,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (customer_id) REFERENCES customers(customer_id),
+            FOREIGN KEY (product_id) REFERENCES products(product_id)
+        );
+    """)
+    cursor.execute("INSERT INTO price_alerts (alert_id, customer_id, product_id, target_price, is_active) VALUES (1, 2, 9, 180000.00, 1);")
+
+    # notifications
+    cursor.execute("""
+        CREATE TABLE notifications (
+            notification_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            is_read INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+        );
+    """)
+    cursor.execute("INSERT INTO notifications (notification_id, customer_id, title, message, is_read) VALUES (1, 2, 'Welcome to ShopScope', 'Explore cross-retailer comparison and live DBMS analytics.', 0);")
+
+    # analysis_history
+    cursor.execute("""
+        CREATE TABLE analysis_history (
+            analysis_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER,
+            dataset_name TEXT,
+            row_count INTEGER,
+            col_count INTEGER,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cursor.execute("INSERT INTO analysis_history (analysis_id, customer_id, dataset_name, row_count, col_count) VALUES (1, 1, 'Retail_Sales_Q3_Sample.csv', 120, 8);")
+
+    # analytics_snapshots
+    cursor.execute("""
+        CREATE TABLE analytics_snapshots (
+            snapshot_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            metric_name TEXT NOT NULL,
+            metric_value REAL NOT NULL,
+            captured_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cursor.execute("INSERT INTO analytics_snapshots (snapshot_id, metric_name, metric_value) VALUES (1, 'total_revenue', 199489.00);")
+    cursor.execute("INSERT INTO analytics_snapshots (snapshot_id, metric_name, metric_value) VALUES (2, 'avg_order_value', 99744.50);")
+
+    # auth_otps
+    cursor.execute("""
+        CREATE TABLE auth_otps (
+            otp_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL,
+            otp_hash TEXT NOT NULL,
+            purpose TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+    """)
+
+    # currency_cache
+    cursor.execute("""
+        CREATE TABLE currency_cache (
+            cache_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            currency_code TEXT UNIQUE NOT NULL,
+            rate_to_inr REAL NOT NULL,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cursor.execute("INSERT INTO currency_cache (cache_id, currency_code, rate_to_inr) VALUES (1, 'USD', 92.35);")
 
     conn.commit()
     _SQLITE_DEMO_CONN = conn
@@ -383,7 +629,7 @@ class PracticeDbService:
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
                 """)
 
-                # Seed rows if empty
+                # Populate default data if empty
                 cursor.execute("SELECT COUNT(*) AS cnt FROM practice_departments;")
                 if cursor.fetchone()['cnt'] == 0:
                     cursor.executemany("""
@@ -449,25 +695,38 @@ class PracticeDbService:
 
     @classmethod
     def list_all_tables(cls) -> List[Dict[str, Any]]:
-        """Returns all tables with row count and category (core vs practice)."""
+        """Returns all tables with row count and categorized into Custom, Practice, and Core."""
         tables = []
+        user_tables = SqlSafetyService.get_user_created_tables()
+
         try:
             with get_db_cursor(commit=False, dictionary=True) as cursor:
                 cursor.execute("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE';")
                 rows = cursor.fetchall()
                 for r in rows:
                     t_name = list(r.values())[0]
-                    # Row count
+                    clean_name = t_name.strip().lower()
                     cursor.execute(f"SELECT COUNT(*) AS cnt FROM `{t_name}`;")
                     cnt = cursor.fetchone()['cnt']
-                    is_practice = t_name.startswith('practice_')
+
+                    is_practice = clean_name.startswith('practice_')
+                    is_custom = clean_name in user_tables or (not is_practice and clean_name not in PROTECTED_CORE_TABLES)
+
+                    if is_custom:
+                        category = 'Custom Created Tables'
+                        is_practice = True
+                    elif is_practice:
+                        category = 'Practice Sandbox'
+                    else:
+                        category = 'Core ShopScope'
+
                     tables.append({
                         'table_name': t_name,
                         'row_count': cnt,
                         'is_practice': is_practice,
-                        'category': 'Practice Sandbox' if is_practice else 'Core ShopScope'
+                        'is_custom': is_custom,
+                        'category': category
                     })
-                return tables
         except Exception:
             # SQLite fallback
             conn = _get_sqlite_demo_db()
@@ -476,16 +735,33 @@ class PracticeDbService:
             rows = cursor.fetchall()
             for r in rows:
                 t_name = r['name']
+                clean_name = t_name.strip().lower()
                 cursor.execute(f"SELECT COUNT(*) AS cnt FROM {t_name};")
                 cnt = cursor.fetchone()['cnt']
-                is_practice = t_name.startswith('practice_')
+
+                is_practice = clean_name.startswith('practice_')
+                is_custom = clean_name in user_tables or (not is_practice and clean_name not in PROTECTED_CORE_TABLES)
+
+                if is_custom:
+                    category = 'Custom Created Tables'
+                    is_practice = True
+                elif is_practice:
+                    category = 'Practice Sandbox'
+                else:
+                    category = 'Core ShopScope'
+
                 tables.append({
                     'table_name': t_name,
                     'row_count': cnt,
                     'is_practice': is_practice,
-                    'category': 'Practice Sandbox' if is_practice else 'Core ShopScope'
+                    'is_custom': is_custom,
+                    'category': category
                 })
-            return tables
+
+        # Order tables: Custom Created first, then Practice Sandbox, then Core ShopScope
+        cat_order = {'Custom Created Tables': 0, 'Practice Sandbox': 1, 'Core ShopScope': 2}
+        tables.sort(key=lambda t: (cat_order.get(t['category'], 3), t['table_name']))
+        return tables
 
     @classmethod
     def get_table_schema(cls, table_name: str) -> Dict[str, Any]:
@@ -532,9 +808,13 @@ class PracticeDbService:
             except Exception:
                 pass
 
+        user_tables = SqlSafetyService.get_user_created_tables()
+        is_custom = safe_name in user_tables or (not safe_name.startswith('practice_') and safe_name not in PROTECTED_CORE_TABLES)
+
         return {
             'table_name': safe_name,
-            'is_practice': safe_name.startswith('practice_'),
+            'is_practice': safe_name.startswith('practice_') or is_custom,
+            'is_custom': is_custom,
             'total_rows': total_rows,
             'columns': columns
         }
@@ -595,10 +875,10 @@ class PracticeDbService:
         }
 
     @classmethod
-    def execute_sql_query(cls, sql_query: str, execution_mode: str = 'read_only', customer_id: Optional[int] = None) -> Dict[str, Any]:
+    def execute_sql_query(cls, sql_query: str, execution_mode: str = 'auto', customer_id: Optional[int] = None) -> Dict[str, Any]:
         """
-        Executes an SQL query through strict validation, performance timing,
-        and safe result serialisation.
+        Executes single or multi-statement SQL queries with strict safety validation,
+        performance timing, and dual MySQL/SQLite compatibility.
         """
         # 1. Safety validation
         is_valid, err_msg = SqlSafetyService.validate_query(sql_query, execution_mode)
@@ -614,49 +894,95 @@ class PracticeDbService:
                 'duration_ms': 0.0
             }
 
-        # 2. Append safety limit for SELECT queries
-        safe_sql = SqlSafetyService.apply_safety_limit(sql_query, max_rows=500)
-        stmt_type = SqlSafetyService.get_statement_type(safe_sql)
-
         start_time = time.perf_counter()
+        statements = SqlSafetyService.split_statements(SqlSafetyService.strip_sql_comments(sql_query))
+
         columns = []
         rows = []
         affected = 0
         error_note = None
+        executed_statements = 0
+        last_stmt_type = 'SELECT'
 
+        # Check if MySQL is available
+        mysql_available = False
         try:
-            with get_db_cursor(commit=(execution_mode == 'write_practice'), dictionary=True) as cursor:
-                cursor.execute(safe_sql)
-                if stmt_type in {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN'}:
-                    results = cursor.fetchall()
-                    if results:
-                        columns = list(results[0].keys())
-                        for r in results:
-                            clean_row = {}
-                            for k, v in r.items():
-                                if isinstance(v, (datetime, time)):
-                                    clean_row[k] = str(v)
-                                elif isinstance(v, bytes):
-                                    clean_row[k] = v.decode('utf-8', errors='replace')
-                                else:
-                                    clean_row[k] = v
-                            rows.append(clean_row)
-                else:
-                    affected = cursor.rowcount if hasattr(cursor, 'rowcount') else 1
-        except Exception as e:
-            # Fallback to SQLite sandbox if MySQL is unreachable
+            with get_db_cursor(commit=(execution_mode != 'read_only'), dictionary=True) as cursor:
+                mysql_available = True
+                for stmt in statements:
+                    stmt_type = SqlSafetyService.get_statement_type(stmt)
+                    last_stmt_type = stmt_type
+                    safe_stmt = SqlSafetyService.apply_safety_limit(stmt) if stmt_type == 'SELECT' else stmt
+
+                    cursor.execute(safe_stmt)
+                    executed_statements += 1
+
+                    if stmt_type in {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN'}:
+                        results = cursor.fetchall()
+                        if results:
+                            columns = list(results[0].keys())
+                            rows = []
+                            for r in results:
+                                clean_row = {}
+                                for k, v in r.items():
+                                    if isinstance(v, (datetime, time)):
+                                        clean_row[k] = str(v)
+                                    elif isinstance(v, bytes):
+                                        clean_row[k] = v.decode('utf-8', errors='replace')
+                                    else:
+                                        clean_row[k] = v
+                                rows.append(clean_row)
+                    else:
+                        affected += cursor.rowcount if hasattr(cursor, 'rowcount') and cursor.rowcount > 0 else 1
+
+                    # Register user table if created
+                    if stmt_type == 'CREATE':
+                        for tbl in SqlSafetyService.extract_table_names(stmt):
+                            SqlSafetyService.register_user_table(tbl)
+                    elif stmt_type == 'DROP':
+                        for tbl in SqlSafetyService.extract_table_names(stmt):
+                            SqlSafetyService.unregister_user_table(tbl)
+        except Exception as my_err:
+            if mysql_available:
+                error_note = str(my_err)
+            else:
+                # MySQL was offline; run in SQLite sandbox
+                pass
+
+        # If MySQL was not available or offline, run in SQLite showcase sandbox
+        if not mysql_available and not error_note:
             try:
                 conn = _get_sqlite_demo_db()
                 cursor = conn.cursor()
-                cursor.execute(safe_sql)
-                if stmt_type in {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN'}:
-                    sqlite_results = cursor.fetchall()
-                    if sqlite_results:
-                        columns = sqlite_results[0].keys()
-                        rows = [dict(r) for r in sqlite_results]
-                else:
-                    conn.commit()
-                    affected = cursor.rowcount
+                for stmt in statements:
+                    stmt_type = SqlSafetyService.get_statement_type(stmt)
+                    last_stmt_type = stmt_type
+                    safe_stmt = SqlSafetyService.apply_safety_limit(stmt) if stmt_type == 'SELECT' else stmt
+                    clean_sqlite_sql = clean_mysql_for_sqlite(safe_stmt)
+
+                    cursor.execute(clean_sqlite_sql)
+                    executed_statements += 1
+
+                    if stmt_type in {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN'}:
+                        sqlite_results = cursor.fetchall()
+                        if sqlite_results:
+                            columns = sqlite_results[0].keys()
+                            rows = [dict(r) for r in sqlite_results]
+                        else:
+                            columns = []
+                            rows = []
+                    else:
+                        affected += cursor.rowcount if cursor.rowcount > 0 else 1
+
+                    # Register user table if created
+                    if stmt_type == 'CREATE':
+                        for tbl in SqlSafetyService.extract_table_names(stmt):
+                            SqlSafetyService.register_user_table(tbl)
+                    elif stmt_type == 'DROP':
+                        for tbl in SqlSafetyService.extract_table_names(stmt):
+                            SqlSafetyService.unregister_user_table(tbl)
+
+                conn.commit()
             except Exception as sql_err:
                 error_note = str(sql_err)
 
@@ -667,7 +993,7 @@ class PracticeDbService:
             cls.log_query_execution(sql_query, execution_mode, customer_id, duration_ms, 0, False, error_note)
             return {
                 'status': 'error',
-                'message': f"Query Error: {error_note}",
+                'message': f"Query Execution Error: {error_note}",
                 'columns': [],
                 'rows': [],
                 'row_count': 0,
@@ -675,18 +1001,71 @@ class PracticeDbService:
                 'duration_ms': duration_ms
             }
 
+        summary_msg = ""
+        if len(statements) > 1:
+            summary_msg = f"Executed {executed_statements} batch statement(s) successfully in {duration_ms} ms."
+            if last_stmt_type == 'SELECT':
+                summary_msg += f" Final SELECT returned {len(rows)} row(s)."
+        elif last_stmt_type == 'SELECT':
+            summary_msg = f"Query executed successfully in {duration_ms} ms. Returned {len(rows)} row(s)."
+        elif last_stmt_type == 'CREATE':
+            created_tables = SqlSafetyService.extract_table_names(sql_query)
+            t_str = f" '{created_tables[0]}'" if created_tables else ""
+            summary_msg = f"Table{t_str} successfully created and registered in Database Lab in {duration_ms} ms."
+        elif last_stmt_type == 'DROP':
+            summary_msg = f"Table successfully dropped from Database Lab in {duration_ms} ms."
+        else:
+            summary_msg = f"Operation successful. Affected {affected} row(s) in {duration_ms} ms."
+
         cls.log_query_execution(sql_query, execution_mode, customer_id, duration_ms, len(rows) if rows else affected, True)
 
         return {
             'status': 'success',
-            'message': f"Query executed successfully in {duration_ms} ms. Returned {len(rows)} rows." if stmt_type == 'SELECT' else f"Operation successful. Affected {affected} row(s).",
+            'message': summary_msg,
             'columns': columns,
             'rows': rows,
             'row_count': len(rows),
             'affected_rows': affected,
             'duration_ms': duration_ms,
-            'statement_type': stmt_type
+            'statement_type': last_stmt_type
         }
+
+    @classmethod
+    def create_table_from_schema(cls, table_name: str, columns: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Programmatically creates a table given table_name and structured columns."""
+        clean_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name).lower().strip()
+        if not clean_name:
+            return {'status': 'error', 'message': 'Invalid table name.'}
+        if clean_name in PROTECTED_CORE_TABLES:
+            return {'status': 'error', 'message': f"Cannot create table '{clean_name}': Table name is reserved for core ShopScope application."}
+
+        col_defs = []
+        for c in columns:
+            col_name = re.sub(r'[^a-zA-Z0-9_]', '', c.get('name', '')).strip()
+            if not col_name:
+                continue
+            c_type = c.get('type', 'VARCHAR(255)').strip()
+            is_pk = bool(c.get('is_pk', False))
+            nullable = bool(c.get('nullable', True))
+            auto_inc = bool(c.get('auto_increment', False))
+
+            parts = [f"`{col_name}`", c_type]
+            if is_pk:
+                parts.append('PRIMARY KEY')
+                if auto_inc:
+                    parts.append('AUTO_INCREMENT')
+            elif not nullable:
+                parts.append('NOT NULL')
+            col_defs.append(' '.join(parts))
+
+        if not col_defs:
+            return {'status': 'error', 'message': 'No valid columns provided for table creation.'}
+
+        ddl = f"CREATE TABLE `{clean_name}` (\n  " + ",\n  ".join(col_defs) + "\n);"
+        res = cls.execute_sql_query(ddl, execution_mode='auto')
+        if res.get('status') == 'success':
+            SqlSafetyService.register_user_table(clean_name)
+        return res
 
     @classmethod
     def log_query_execution(cls, sql_text: str, mode: str, customer_id: Optional[int],
@@ -719,14 +1098,13 @@ class PracticeDbService:
 
     @classmethod
     def insert_record(cls, table_name: str, data: Dict[str, Any]) -> Tuple[bool, str]:
-        """Inserts a new record into an allowed practice table using parameterized SQL."""
+        """Inserts a new record into an allowed practice or custom table using parameterized SQL."""
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name)
-        if safe_name not in ALLOWED_PRACTICE_TABLES:
+        if not SqlSafetyService.is_table_allowed_for_write(safe_name):
             return False, f"Modifications are restricted to practice tables. Table '{safe_name}' is protected."
 
         schema = cls.get_table_schema(safe_name)
         valid_cols = {c['name'] for c in schema['columns']}
-        # Filter out empty string or auto-increment PK if empty
         insert_data = {}
         for k, v in data.items():
             if k in valid_cols and v is not None and str(v).strip() != '':
@@ -760,9 +1138,9 @@ class PracticeDbService:
 
     @classmethod
     def update_record(cls, table_name: str, pk_col: str, pk_val: Any, data: Dict[str, Any]) -> Tuple[bool, str]:
-        """Updates a record in an allowed practice table using parameterized SQL."""
+        """Updates a record in an allowed practice or custom table using parameterized SQL."""
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name)
-        if safe_name not in ALLOWED_PRACTICE_TABLES:
+        if not SqlSafetyService.is_table_allowed_for_write(safe_name):
             return False, f"Modifications are restricted to practice tables. Table '{safe_name}' is protected."
 
         schema = cls.get_table_schema(safe_name)
@@ -797,9 +1175,9 @@ class PracticeDbService:
 
     @classmethod
     def delete_record(cls, table_name: str, pk_col: str, pk_val: Any) -> Tuple[bool, str]:
-        """Deletes a record from an allowed practice table using parameterized SQL."""
+        """Deletes a record from an allowed practice or custom table using parameterized SQL."""
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name)
-        if safe_name not in ALLOWED_PRACTICE_TABLES:
+        if not SqlSafetyService.is_table_allowed_for_write(safe_name):
             return False, f"Modifications are restricted to practice tables. Table '{safe_name}' is protected."
 
         schema = cls.get_table_schema(safe_name)
@@ -825,11 +1203,11 @@ class PracticeDbService:
 
     @classmethod
     def import_csv_to_table(cls, table_name: str, csv_content: str) -> Tuple[bool, str, int]:
-        """Validates and imports CSV records into a practice table using transactional batch insert."""
+        """Validates and imports CSV records into a practice or custom table using transactional batch insert."""
         import csv
         import io
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name)
-        if safe_name not in ALLOWED_PRACTICE_TABLES:
+        if not SqlSafetyService.is_table_allowed_for_write(safe_name):
             return False, f"CSV import is only permitted into practice tables. Table '{safe_name}' is protected.", 0
 
         schema = cls.get_table_schema(safe_name)

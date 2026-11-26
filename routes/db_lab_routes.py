@@ -160,15 +160,25 @@ def api_table_preview(table_name):
 @db_lab_bp.route('/data-manager')
 @lab_admin_required
 def data_manager():
-    """Form-based CRUD interface for practice tables."""
+    """Form-based CRUD interface for practice and custom user tables."""
     db_status = PracticeDbService.get_database_status()
     practice_tables = [
         {'name': k, 'description': v['description']}
         for k, v in PRACTICE_TABLES_SCHEMA.items()
     ]
+    # Add custom user-created tables so they can be managed via Data Manager forms
+    user_tables = SqlSafetyService.get_user_created_tables()
+    for ut in sorted(user_tables):
+        if ut not in [p['name'] for p in practice_tables]:
+            practice_tables.append({
+                'name': ut,
+                'description': 'User-Created Custom DBMS Demonstration Table'
+            })
+
+    allowed_names = [p['name'] for p in practice_tables]
     selected_table = request.args.get('table', 'practice_departments')
-    if selected_table not in PRACTICE_TABLES_SCHEMA:
-        selected_table = 'practice_departments'
+    if selected_table not in allowed_names and allowed_names:
+        selected_table = allowed_names[0]
 
     schema = PracticeDbService.get_table_schema(selected_table)
     records = PracticeDbService.get_table_records(selected_table, limit=50)
@@ -182,6 +192,53 @@ def data_manager():
         schema=schema,
         records=records
     )
+
+
+@db_lab_bp.route('/api/create-table', methods=['POST'])
+@lab_admin_required
+def api_create_table():
+    """
+    Creates a new custom table via direct DDL SQL or structured column builder.
+    """
+    data = request.get_json(silent=True) or {}
+    raw_sql = data.get('sql', '').strip()
+
+    if raw_sql:
+        res = PracticeDbService.execute_sql_query(raw_sql, execution_mode='auto', customer_id=session.get('customer_id'))
+        if res.get('status') == 'success':
+            for tbl in SqlSafetyService.extract_table_names(raw_sql):
+                SqlSafetyService.register_user_table(tbl)
+        return jsonify(res)
+
+    table_name = data.get('table_name', '').strip()
+    columns = data.get('columns', [])
+    if not table_name or not columns:
+        return jsonify({'status': 'error', 'message': 'Table name and column definitions are required.'}), 400
+
+    res = PracticeDbService.create_table_from_schema(table_name, columns)
+    return jsonify(res)
+
+
+@db_lab_bp.route('/api/drop-table', methods=['POST'])
+@lab_admin_required
+def api_drop_table():
+    """
+    Safely drops a custom user-created table. Core and practice tables are protected.
+    """
+    data = request.get_json(silent=True) or {}
+    table_name = data.get('table_name', '').strip().lower()
+
+    if not table_name:
+        return jsonify({'status': 'error', 'message': 'Table name is required.'}), 400
+
+    if table_name in PROTECTED_CORE_TABLES or table_name.startswith('practice_'):
+        return jsonify({'status': 'error', 'message': f"Table '{table_name}' is protected and cannot be dropped."}), 400
+
+    sql = f"DROP TABLE IF EXISTS `{table_name}`;"
+    res = PracticeDbService.execute_sql_query(sql, execution_mode='auto', customer_id=session.get('customer_id'))
+    if res.get('status') == 'success':
+        SqlSafetyService.unregister_user_table(table_name)
+    return jsonify(res)
 
 
 @db_lab_bp.route('/api/data-manager/create', methods=['POST'])

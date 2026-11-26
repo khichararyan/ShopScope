@@ -125,7 +125,7 @@
                 <i class="fa-solid fa-triangle-exclamation"></i> Variant mismatch
               </button>
               {% elif ret.is_valid_url and ret.clean_url and ret.link_status in ('verified_exact', 'verified') %}
-              <a href="{{ ret.clean_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.75rem; padding: 0.35rem 0.65rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Visit store listing on {{ ret.retailer_name }}">
+              <a href="{{ url_for('products.visit_retailer_store', product_id=product.product_id, retailer_code=ret.retailer_code) if product.product_id else ret.clean_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.75rem; padding: 0.35rem 0.65rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Visit store listing on {{ ret.retailer_name }}">
                 Visit {{ ret.retailer_name }} <i class="fa-solid fa-arrow-up-right-from-square"></i>
               </a>
               {% else %}

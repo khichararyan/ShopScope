@@ -260,7 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const linkStatus = p.link_status || (p.best_deal ? p.best_deal.link_status : 'unavailable');
       const linkTooltip = p.link_tooltip || (p.best_deal ? p.best_deal.link_tooltip : 'Product link unavailable');
 
-      const targetStoreLink = storeUrl || `/products/${p.product_id}/visit-store`;
+      const targetStoreLink = `/products/${p.product_id}/visit-store`;
       const visitStoreBtn = `<a href="${escapeHTML(targetStoreLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit official store listing on ${escapeHTML(storeName)}">
           <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Store
         </a>`;

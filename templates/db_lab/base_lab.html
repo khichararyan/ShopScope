@@ -45,30 +45,41 @@
 
     <!-- Lab Sub-Navigation Tabs -->
     <div class="db-lab-nav mt-4" style="border-top: 1px solid var(--border); padding-top: 1rem;">
-      <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('db_lab.sql_lab') }}" class="btn btn-sm {% if active_tab == 'sql' %}btn-primary{% else %}btn-outline{% endif %}">
-          <i class="fa-solid fa-code"></i> SQL Lab
-        </a>
-        <a href="{{ url_for('db_lab.explorer') }}" class="btn btn-sm {% if active_tab == 'explorer' %}btn-primary{% else %}btn-outline{% endif %}">
-          <i class="fa-solid fa-table-list"></i> Database Explorer
-        </a>
-        <a href="{{ url_for('db_lab.data_manager') }}" class="btn btn-sm {% if active_tab == 'data_manager' %}btn-primary{% else %}btn-outline{% endif %}">
-          <i class="fa-solid fa-pen-to-square"></i> Data Manager
-        </a>
-        <a href="{{ url_for('db_lab.practice_queries') }}" class="btn btn-sm {% if active_tab == 'practice_queries' %}btn-primary{% else %}btn-outline{% endif %}">
-          <i class="fa-solid fa-book-bookmark"></i> Practice Queries
-        </a>
-        <a href="{{ url_for('db_lab.csv_tools') }}" class="btn btn-sm {% if active_tab == 'csv_tools' %}btn-primary{% else %}btn-outline{% endif %}">
-          <i class="fa-solid fa-file-csv"></i> CSV Import / Export
-        </a>
-        <a href="{{ url_for('db_lab.query_history') }}" class="btn btn-sm {% if active_tab == 'history' %}btn-primary{% else %}btn-outline{% endif %}">
-          <i class="fa-solid fa-clock-rotate-left"></i> Query History
-        </a>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('db_lab.sql_lab') }}" class="btn btn-sm {% if active_tab == 'sql' %}btn-primary{% else %}btn-outline{% endif %}">
+            <i class="fa-solid fa-code"></i> SQL Lab
+          </a>
+          <a href="{{ url_for('db_lab.explorer') }}" class="btn btn-sm {% if active_tab == 'explorer' %}btn-primary{% else %}btn-outline{% endif %}">
+            <i class="fa-solid fa-table-list"></i> Database Explorer
+          </a>
+          <a href="{{ url_for('db_lab.data_manager') }}" class="btn btn-sm {% if active_tab == 'data_manager' %}btn-primary{% else %}btn-outline{% endif %}">
+            <i class="fa-solid fa-pen-to-square"></i> Data Manager
+          </a>
+          <a href="{{ url_for('db_lab.practice_queries') }}" class="btn btn-sm {% if active_tab == 'practice_queries' %}btn-primary{% else %}btn-outline{% endif %}">
+            <i class="fa-solid fa-book-bookmark"></i> Practice Queries
+          </a>
+          <a href="{{ url_for('db_lab.csv_tools') }}" class="btn btn-sm {% if active_tab == 'csv_tools' %}btn-primary{% else %}btn-outline{% endif %}">
+            <i class="fa-solid fa-file-csv"></i> CSV Import / Export
+          </a>
+          <a href="{{ url_for('db_lab.query_history') }}" class="btn btn-sm {% if active_tab == 'history' %}btn-primary{% else %}btn-outline{% endif %}">
+            <i class="fa-solid fa-clock-rotate-left"></i> Query History
+          </a>
+        </div>
+
+        <div>
+          <button type="button" class="btn btn-sm btn-success" onclick="window.openCreateTableModal()" style="background: #10b981; border-color: #059669; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.85rem;" title="Create custom table for DBMS demonstration">
+            <i class="fa-solid fa-plus-circle"></i> Create New Table
+          </button>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Tab Specific Content -->
   {% block lab_content %}{% endblock %}
+
+  <!-- Create Table Interactive Modal -->
+  {% include 'db_lab/create_table_modal.html' %}
 </div>
 {% endblock %}

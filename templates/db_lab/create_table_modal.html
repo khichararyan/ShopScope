@@ -1,0 +1,354 @@
+<!-- Create New Table Interactive Modal -->
+<div id="createTableModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card p-0" style="background: var(--bg-card); max-width: 820px; width: 100%; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;">
+    
+    <!-- Modal Header -->
+    <div class="p-4" style="border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-body);">
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 700; color: #10b981; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem;">
+          <i class="fa-solid fa-database"></i> DDL Schema Provisioning
+        </div>
+        <h3 class="h5 mb-0" style="font-weight: 800; display: flex; align-items: center; gap: 0.5rem; color: var(--text-main);">
+          <i class="fa-solid fa-plus-circle" style="color: #10b981;"></i> Create New Database Table
+        </h3>
+      </div>
+      <button type="button" class="btn btn-sm btn-outline" onclick="window.closeCreateTableModal()" style="padding: 0.35rem 0.65rem; border-radius: 50%;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body (Scrollable) -->
+    <div class="p-4" style="overflow-y: auto; flex: 1;">
+      <!-- Alert message container -->
+      <div id="createTableAlert" class="alert mb-3" style="display: none; font-size: 0.85rem; padding: 0.65rem 0.9rem;"></div>
+
+      <!-- Mode Selector Tabs -->
+      <div class="d-flex gap-2 mb-3" style="border-bottom: 1px solid var(--border); padding-bottom: 0.75rem;">
+        <button type="button" id="tabVisualBuilder" class="btn btn-sm btn-primary" onclick="window.switchCreateTableMode('visual')">
+          <i class="fa-solid fa-table-columns"></i> Visual Column Builder
+        </button>
+        <button type="button" id="tabSqlEditor" class="btn btn-sm btn-outline" onclick="window.switchCreateTableMode('sql')">
+          <i class="fa-solid fa-code"></i> Direct SQL DDL Editor
+        </button>
+      </div>
+
+      <!-- 1. Visual Schema Builder Tab -->
+      <div id="visualBuilderPanel">
+        <div class="row g-3 mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div>
+            <label class="form-label" style="font-weight: 700; font-size: 0.85rem;">Table Name <span style="color: #ef4444;">*</span></label>
+            <input type="text" id="newTableName" class="form-control" placeholder="e.g. student_marks, library_books" style="font-family: monospace; font-size: 0.9rem;">
+            <small class="text-muted" style="font-size: 0.75rem;">Letters, numbers, and underscores only.</small>
+          </div>
+          <div>
+            <label class="form-label" style="font-weight: 700; font-size: 0.85rem;">Pre-Made Academic Template</label>
+            <select id="templateSelector" class="form-select" onchange="window.loadTableTemplate(this.value)" style="font-size: 0.85rem;">
+              <option value="custom">-- Custom Empty Schema --</option>
+              <option value="student_marks">DBMS Student Grades (roll_no, student_name, subject, marks, grade)</option>
+              <option value="library_books">Library Catalog (book_id, title, author, isbn, copies, status)</option>
+              <option value="inventory">Inventory Stock (item_id, item_name, category, unit_price, stock_qty)</option>
+              <option value="patient_registry">Hospital Records (patient_id, full_name, age, blood_group, ward)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Columns Table -->
+        <div style="border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 1rem;">
+          <table class="table mb-0" style="width: 100%; font-size: 0.85rem; border-collapse: collapse;">
+            <thead style="background: var(--bg-body); border-bottom: 1px solid var(--border); text-align: left;">
+              <tr>
+                <th style="padding: 0.5rem 0.75rem;">Column Name</th>
+                <th style="padding: 0.5rem 0.75rem;">Data Type</th>
+                <th style="padding: 0.5rem 0.75rem; text-align: center;">Primary Key</th>
+                <th style="padding: 0.5rem 0.75rem; text-align: center;">Not Null</th>
+                <th style="padding: 0.5rem 0.75rem; text-align: center;">Auto Inc.</th>
+                <th style="padding: 0.5rem 0.75rem; text-align: center;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="columnsTableBody">
+              <!-- Dynamic Rows inserted here -->
+            </tbody>
+          </table>
+        </div>
+
+        <button type="button" class="btn btn-sm btn-outline" onclick="window.addColumnRow()" style="font-weight: 600;">
+          <i class="fa-solid fa-plus"></i> Add Column
+        </button>
+      </div>
+
+      <!-- 2. Direct SQL DDL Tab -->
+      <div id="sqlEditorPanel" style="display: none;">
+        <label class="form-label" style="font-weight: 700; font-size: 0.85rem;">SQL DDL Statement</label>
+        <textarea id="rawCreateTableSql" class="form-control" rows="8" placeholder="CREATE TABLE my_custom_table (&#10;    id INT PRIMARY KEY AUTO_INCREMENT,&#10;    title VARCHAR(100) NOT NULL,&#10;    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP&#10;);" style="font-family: monospace; font-size: 0.9rem; tab-size: 4;"></textarea>
+        <small class="text-muted" style="font-size: 0.75rem;">Supports standard SQL DDL (MySQL &amp; SQLite compatible). Both single and multi-statement batches supported.</small>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="p-3" style="border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-body);">
+      <button type="button" class="btn btn-sm btn-outline" onclick="window.closeCreateTableModal()">
+        Cancel
+      </button>
+      <button type="button" id="submitCreateTableBtn" class="btn btn-sm btn-primary" onclick="window.submitCreateTable()" style="background: #10b981; border-color: #059669; font-weight: 700; padding: 0.45rem 1.25rem;">
+        <i class="fa-solid fa-play"></i> Create &amp; Register Table
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(() => {
+  let activeMode = 'visual';
+
+  const TEMPLATES = {
+    custom: [
+      { name: 'id', type: 'INT', is_pk: true, nullable: false, auto_increment: true },
+      { name: 'name', type: 'VARCHAR(100)', is_pk: false, nullable: false, auto_increment: false }
+    ],
+    student_marks: [
+      { name: 'roll_no', type: 'INT', is_pk: true, nullable: false, auto_increment: true },
+      { name: 'student_name', type: 'VARCHAR(100)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'subject', type: 'VARCHAR(50)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'marks', type: 'INT', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'grade', type: 'VARCHAR(2)', is_pk: false, nullable: true, auto_increment: false }
+    ],
+    library_books: [
+      { name: 'book_id', type: 'INT', is_pk: true, nullable: false, auto_increment: true },
+      { name: 'title', type: 'VARCHAR(150)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'author', type: 'VARCHAR(100)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'isbn', type: 'VARCHAR(20)', is_pk: false, nullable: true, auto_increment: false },
+      { name: 'available_copies', type: 'INT', is_pk: false, nullable: false, auto_increment: false }
+    ],
+    inventory: [
+      { name: 'item_id', type: 'INT', is_pk: true, nullable: false, auto_increment: true },
+      { name: 'item_name', type: 'VARCHAR(120)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'category', type: 'VARCHAR(50)', is_pk: false, nullable: true, auto_increment: false },
+      { name: 'unit_price', type: 'DECIMAL(10,2)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'stock_qty', type: 'INT', is_pk: false, nullable: false, auto_increment: false }
+    ],
+    patient_registry: [
+      { name: 'patient_id', type: 'INT', is_pk: true, nullable: false, auto_increment: true },
+      { name: 'full_name', type: 'VARCHAR(100)', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'age', type: 'INT', is_pk: false, nullable: false, auto_increment: false },
+      { name: 'blood_group', type: 'VARCHAR(5)', is_pk: false, nullable: true, auto_increment: false },
+      { name: 'ward', type: 'VARCHAR(30)', is_pk: false, nullable: true, auto_increment: false }
+    ]
+  };
+
+  window.openCreateTableModal = function() {
+    const modal = document.getElementById('createTableModal');
+    if (modal) {
+      modal.style.display = 'flex';
+      if (!document.getElementById('columnsTableBody').children.length) {
+        window.loadTableTemplate('student_marks');
+      }
+    }
+  };
+
+  window.closeCreateTableModal = function() {
+    const modal = document.getElementById('createTableModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.switchCreateTableMode = function(mode) {
+    activeMode = mode;
+    const visualPanel = document.getElementById('visualBuilderPanel');
+    const sqlPanel = document.getElementById('sqlEditorPanel');
+    const tabVisual = document.getElementById('tabVisualBuilder');
+    const tabSql = document.getElementById('tabSqlEditor');
+
+    if (mode === 'visual') {
+      visualPanel.style.display = 'block';
+      sqlPanel.style.display = 'none';
+      tabVisual.className = 'btn btn-sm btn-primary';
+      tabSql.className = 'btn btn-sm btn-outline';
+    } else {
+      visualPanel.style.display = 'none';
+      sqlPanel.style.display = 'block';
+      tabVisual.className = 'btn btn-sm btn-outline';
+      tabSql.className = 'btn btn-sm btn-primary';
+      // Sync visual builder schema into SQL editor
+      document.getElementById('rawCreateTableSql').value = window.generateDdlFromVisual();
+    }
+  };
+
+  window.loadTableTemplate = function(tplKey) {
+    const tpl = TEMPLATES[tplKey] || TEMPLATES.custom;
+    const nameInput = document.getElementById('newTableName');
+    if (nameInput && tplKey !== 'custom') {
+      nameInput.value = tplKey;
+    }
+    const tbody = document.getElementById('columnsTableBody');
+    tbody.innerHTML = '';
+    tpl.forEach(col => window.addColumnRow(col));
+  };
+
+  window.addColumnRow = function(colData = null) {
+    const tbody = document.getElementById('columnsTableBody');
+    const tr = document.createElement('tr');
+    tr.style.borderBottom = '1px solid var(--border)';
+
+    const nameVal = colData ? colData.name : '';
+    const typeVal = colData ? colData.type : 'VARCHAR(100)';
+    const isPk = colData ? colData.is_pk : false;
+    const notNull = colData ? !colData.nullable : false;
+    const autoInc = colData ? colData.auto_increment : false;
+
+    tr.innerHTML = `
+      <td style="padding: 0.4rem 0.6rem;">
+        <input type="text" class="form-control form-control-sm col-name-input" value="${nameVal}" placeholder="column_name" style="font-family: monospace; font-size: 0.8rem;">
+      </td>
+      <td style="padding: 0.4rem 0.6rem;">
+        <select class="form-select form-select-sm col-type-select" style="font-size: 0.8rem;">
+          <option value="INT" ${typeVal === 'INT' ? 'selected' : ''}>INT</option>
+          <option value="VARCHAR(50)" ${typeVal === 'VARCHAR(50)' ? 'selected' : ''}>VARCHAR(50)</option>
+          <option value="VARCHAR(100)" ${typeVal === 'VARCHAR(100)' ? 'selected' : ''}>VARCHAR(100)</option>
+          <option value="VARCHAR(255)" ${typeVal === 'VARCHAR(255)' ? 'selected' : ''}>VARCHAR(255)</option>
+          <option value="TEXT" ${typeVal === 'TEXT' ? 'selected' : ''}>TEXT</option>
+          <option value="DECIMAL(10,2)" ${typeVal === 'DECIMAL(10,2)' ? 'selected' : ''}>DECIMAL(10,2)</option>
+          <option value="DATE" ${typeVal === 'DATE' ? 'selected' : ''}>DATE</option>
+          <option value="TIMESTAMP" ${typeVal === 'TIMESTAMP' ? 'selected' : ''}>TIMESTAMP</option>
+        </select>
+      </td>
+      <td style="padding: 0.4rem 0.6rem; text-align: center;">
+        <input type="checkbox" class="col-pk-cb" ${isPk ? 'checked' : ''}>
+      </td>
+      <td style="padding: 0.4rem 0.6rem; text-align: center;">
+        <input type="checkbox" class="col-nn-cb" ${notNull ? 'checked' : ''}>
+      </td>
+      <td style="padding: 0.4rem 0.6rem; text-align: center;">
+        <input type="checkbox" class="col-ai-cb" ${autoInc ? 'checked' : ''}>
+      </td>
+      <td style="padding: 0.4rem 0.6rem; text-align: center;">
+        <button type="button" class="btn btn-sm btn-outline text-danger" onclick="this.closest('tr').remove()" style="padding: 0.2rem 0.45rem; font-size: 0.75rem;" title="Delete Column">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  };
+
+  window.generateDdlFromVisual = function() {
+    const tableName = (document.getElementById('newTableName').value || 'custom_table').trim().replace(/[^a-zA-Z0-9_]/g, '');
+    const rows = document.querySelectorAll('#columnsTableBody tr');
+    const cols = [];
+
+    rows.forEach(tr => {
+      const name = tr.querySelector('.col-name-input').value.trim().replace(/[^a-zA-Z0-9_]/g, '');
+      const type = tr.querySelector('.col-type-select').value;
+      const isPk = tr.querySelector('.col-pk-cb').checked;
+      const notNull = tr.querySelector('.col-nn-cb').checked;
+      const autoInc = tr.querySelector('.col-ai-cb').checked;
+
+      if (name) {
+        let def = `\`${name}\` ${type}`;
+        if (isPk) {
+          def += ' PRIMARY KEY';
+          if (autoInc) def += ' AUTO_INCREMENT';
+        } else if (notNull) {
+          def += ' NOT NULL';
+        }
+        cols.push(def);
+      }
+    });
+
+    if (!cols.length) cols.push('`id` INT PRIMARY KEY AUTO_INCREMENT');
+    return `CREATE TABLE IF NOT EXISTS \`${tableName}\` (\n  ` + cols.join(',\n  ') + `\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`;
+  };
+
+  window.submitCreateTable = function() {
+    const alertBox = document.getElementById('createTableAlert');
+    const btn = document.getElementById('submitCreateTableBtn');
+    alertBox.style.display = 'none';
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Creating...';
+
+    let payload = {};
+    if (activeMode === 'sql') {
+      const sql = document.getElementById('rawCreateTableSql').value.trim();
+      if (!sql) {
+        alertBox.className = 'alert alert-danger mb-3';
+        alertBox.textContent = 'Please enter a CREATE TABLE SQL statement.';
+        alertBox.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Create & Register Table';
+        return;
+      }
+      payload = { sql };
+    } else {
+      const tableName = (document.getElementById('newTableName').value || '').trim();
+      if (!tableName) {
+        alertBox.className = 'alert alert-danger mb-3';
+        alertBox.textContent = 'Please enter a valid table name.';
+        alertBox.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Create & Register Table';
+        return;
+      }
+      const columns = [];
+      document.querySelectorAll('#columnsTableBody tr').forEach(tr => {
+        const name = tr.querySelector('.col-name-input').value.trim();
+        const type = tr.querySelector('.col-type-select').value;
+        const isPk = tr.querySelector('.col-pk-cb').checked;
+        const notNull = tr.querySelector('.col-nn-cb').checked;
+        const autoInc = tr.querySelector('.col-ai-cb').checked;
+        if (name) {
+          columns.push({
+            name, type, is_pk: isPk, nullable: !notNull, auto_increment: autoInc
+          });
+        }
+      });
+      if (!columns.length) {
+        alertBox.className = 'alert alert-danger mb-3';
+        alertBox.textContent = 'Please define at least one column for the table.';
+        alertBox.style.display = 'block';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Create & Register Table';
+        return;
+      }
+      payload = { table_name: tableName, columns };
+    }
+
+    fetch('/database-lab/api/create-table', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-play"></i> Create & Register Table';
+      if (data.status === 'success') {
+        alertBox.className = 'alert alert-success mb-3';
+        alertBox.textContent = data.message || 'Table created successfully!';
+        alertBox.style.display = 'block';
+        setTimeout(() => {
+          window.closeCreateTableModal();
+          // If on explorer or data-manager, reload or navigate
+          const targetTable = payload.table_name || 'practice_departments';
+          if (window.location.pathname.includes('/database-lab/explorer')) {
+            window.location.href = `/database-lab/explorer?table=${encodeURIComponent(targetTable)}`;
+          } else if (window.location.pathname.includes('/database-lab/data-manager')) {
+            window.location.href = `/database-lab/data-manager?table=${encodeURIComponent(targetTable)}`;
+          } else {
+            window.location.reload();
+          }
+        }, 800);
+      } else {
+        alertBox.className = 'alert alert-danger mb-3';
+        alertBox.textContent = data.message || 'Failed to create table.';
+        alertBox.style.display = 'block';
+      }
+    })
+    .catch(err => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-play"></i> Create & Register Table';
+      alertBox.className = 'alert alert-danger mb-3';
+      alertBox.textContent = 'Network or server error while creating table: ' + err.message;
+      alertBox.style.display = 'block';
+    });
+  };
+})();
+</script>

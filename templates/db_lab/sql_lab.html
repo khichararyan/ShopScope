@@ -20,8 +20,9 @@
         <div class="d-flex align-items-center gap-1" style="background: var(--bg-body); padding: 0.35rem 0.65rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
           <label for="executionMode" style="font-size: 0.8rem; font-weight: 600; margin: 0; color: var(--text-main);">Mode:</label>
           <select id="executionMode" class="form-select" style="font-size: 0.8rem; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
-            <option value="read_only" selected>Read-Only (SELECT / SHOW)</option>
-            <option value="write_practice">Practice Write (INSERT / UPDATE / DELETE on practice_*)</option>
+            <option value="auto" selected>Auto-Execute (SELECT, CREATE TABLE, INSERT, UPDATE, DELETE)</option>
+            <option value="read_only">Read-Only (SELECT / SHOW / DESCRIBE)</option>
+            <option value="write_practice">Practice Data Modification (Strict Practice Tables Only)</option>
           </select>
         </div>
 
@@ -33,8 +34,13 @@
           <option value="SELECT d.dept_name, COUNT(e.emp_id) AS faculty_count, ROUND(AVG(e.salary), 2) AS avg_salary FROM practice_departments d LEFT JOIN practice_employees e ON d.dept_id = e.dept_id GROUP BY d.dept_name ORDER BY avg_salary DESC;">3. Department Salary Avg (JOIN + GROUP BY)</option>
           <option value="SELECT s.full_name, c.course_name, en.semester, en.grade FROM practice_enrollments en INNER JOIN practice_students s ON en.student_id = s.student_id INNER JOIN practice_courses c ON en.course_id = c.course_id WHERE en.grade IN ('A', 'A+');">4. Top Honors Enrollments (3-Table JOIN)</option>
           <option value="SELECT first_name, last_name, salary FROM practice_employees WHERE salary > (SELECT AVG(salary) FROM practice_employees);">5. Above-Average Faculty (Subquery)</option>
-          <option value="SELECT product_id, title, brand, current_price, rating_rate FROM products LIMIT 10;">6. Core Catalog Products (Limited SELECT)</option>
+          <option value="CREATE TABLE IF NOT EXISTS student_marks (&#10;    roll_no INT PRIMARY KEY AUTO_INCREMENT,&#10;    student_name VARCHAR(100) NOT NULL,&#10;    subject VARCHAR(50) NOT NULL,&#10;    marks INT DEFAULT 0,&#10;    grade VARCHAR(2)&#10;);&#10;&#10;INSERT INTO student_marks (student_name, subject, marks, grade) VALUES&#10;('Aryan Khichar', 'DBMS', 98, 'A+'),&#10;('Aditya Sharma', 'Operating Systems', 92, 'A'),&#10;('Priya Nair', 'Data Structures', 95, 'A+');&#10;&#10;SELECT * FROM student_marks;">6. DDL + DML Batch: Create Table &amp; Insert Marks</option>
+          <option value="SELECT product_id, title, brand, current_price, rating_rate FROM products LIMIT 10;">7. Core Catalog Products (Limited SELECT)</option>
         </select>
+
+        <button type="button" class="btn btn-sm btn-success" onclick="window.openCreateTableModal()" style="background: #10b981; border-color: #059669; font-weight: 700;" title="Create new table via Visual Builder or DDL">
+          <i class="fa-solid fa-plus"></i> Create Table
+        </button>
 
         <button type="button" id="clearEditorBtn" class="btn btn-sm btn-outline" title="Clear Editor">
           <i class="fa-solid fa-eraser"></i> Clear
@@ -205,13 +211,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const mode = modeSelect.value;
     const isWrite = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql);
 
-    if (isWrite && mode !== 'write_practice') {
-      modeSelect.value = 'write_practice';
-      updateModeAlert();
-    }
-
-    if (isWrite) {
-      // Show confirmation dialog before executing
+    if (mode === 'write_practice' && isWrite) {
+      // Show confirmation dialog before executing in strict write mode
       modalQueryPreview.textContent = sql;
       confirmModal.style.display = 'flex';
     } else {

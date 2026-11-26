@@ -439,8 +439,7 @@
 
               <!-- Store Visit & Alert Actions -->
               <div style="display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; margin-top: 0.4rem;">
-                {% set store_link = p.product_url or (p.best_deal.product_url if p.best_deal else None) or url_for('products.visit_store', product_id=p.product_id) %}
-                <a href="{{ store_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit official store listing on {{ p.best_deal.retailer_name if p.best_deal else 'partner store' }}">
+                <a href="{{ url_for('products.visit_store', product_id=p.product_id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit official store listing on {{ p.best_deal.retailer_name if p.best_deal else 'partner store' }}">
                   <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Store
                 </a>
                 <button type="button" class="btn btn-outline btn-sm price-alert-trigger-btn"

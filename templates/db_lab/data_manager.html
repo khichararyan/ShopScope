@@ -5,9 +5,14 @@
 
   <!-- Left Sidebar: Practice Tables Selector -->
   <div class="card p-3" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
-    <h3 class="h6 mb-3" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; color: var(--text-muted);">
-      <i class="fa-solid fa-flask"></i> Practice Tables
-    </h3>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h3 class="h6 mb-0" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; color: var(--text-muted);">
+        <i class="fa-solid fa-flask"></i> Tables ({{ practice_tables|length }})
+      </h3>
+      <button type="button" class="btn btn-sm btn-outline text-success" onclick="window.openCreateTableModal()" style="padding: 0.2rem 0.5rem; font-size: 0.72rem; font-weight: 700;" title="Create new table">
+        <i class="fa-solid fa-plus"></i> New Table
+      </button>
+    </div>
     <div class="d-flex flex-column gap-1">
       {% for pt in practice_tables %}
       <a href="{{ url_for('db_lab.data_manager', table=pt.name) }}" 
