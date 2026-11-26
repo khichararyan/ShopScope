@@ -1,0 +1,86 @@
+{% extends 'db_lab/base_lab.html' %}
+
+{% block lab_content %}
+<div class="d-flex flex-column gap-4">
+
+  <!-- Overview Card -->
+  <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <span class="badge" style="background: rgba(79, 70, 229, 0.12); color: var(--primary); font-weight: 700; font-size: 0.75rem;">
+          College DBMS Curriculum Reference
+        </span>
+        <h2 class="h4 mb-1 mt-1" style="font-weight: 800;">
+          <i class="fa-solid fa-book-bookmark" style="color: var(--primary);"></i> Curated Practice Queries
+        </h2>
+        <p class="text-muted mb-0" style="font-size: 0.9rem;">
+          12 comprehensive relational database queries demonstrating fundamental to advanced SQL concepts. Click <strong>Run in SQL Lab</strong> to execute any query immediately.
+        </p>
+      </div>
+      <div>
+        <a href="{{ url_for('db_lab.sql_lab') }}" class="btn btn-primary" style="font-weight: 700;">
+          <i class="fa-solid fa-code"></i> Open SQL Console
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Categorized Queries -->
+  {% for cat in categories %}
+  <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+    <div class="mb-3">
+      <h3 class="h5 mb-1" style="font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-layer-group" style="color: var(--secondary);"></i> {{ cat.category }}
+      </h3>
+      <p class="text-muted mb-0" style="font-size: 0.85rem;">{{ cat.description }}</p>
+    </div>
+
+    <div class="d-flex flex-column gap-3">
+      {% for q in cat.queries %}
+      <div class="card p-3" style="background: var(--bg-body); border-radius: var(--radius-sm); border: 1px solid var(--border);">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+          <div>
+            <h4 class="h6 mb-1" style="font-weight: 700; color: var(--primary);">
+              {{ loop.index }}. {{ q.title }}
+            </h4>
+            <p class="text-muted mb-0" style="font-size: 0.82rem;">
+              {{ q.explanation }}
+            </p>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline copy-sql-btn" data-sql="{{ q.sql }}" title="Copy SQL statement">
+              <i class="fa-solid fa-copy"></i> Copy
+            </button>
+            <a href="{{ url_for('db_lab.sql_lab', q=q.sql) }}" class="btn btn-sm btn-primary">
+              <i class="fa-solid fa-play"></i> Run in SQL Lab
+            </a>
+          </div>
+        </div>
+
+        <!-- Code Block -->
+        <div style="background: var(--dark-bg, #0f172a); color: #f8fafc; padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-family: monospace; font-size: 0.85rem; overflow-x: auto; white-space: pre-wrap; word-break: break-all;">
+          <code>{{ q.sql }}</code>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.copy-sql-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const sql = this.getAttribute('data-sql');
+      navigator.clipboard.writeText(sql).then(() => {
+        const originalHtml = this.innerHTML;
+        this.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+        setTimeout(() => { this.innerHTML = originalHtml; }, 2000);
+      });
+    });
+  });
+});
+</script>
+{% endblock %}

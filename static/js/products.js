@@ -282,11 +282,10 @@ document.addEventListener('DOMContentLoaded', () => {
              data-brand="${escapeHTML(p.brand || '')}"
              data-title="${escapeHTML(p.title)}">
           <div class="card-img-wrap">
-            <div style="position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2;">
-              <span class="badge badge-primary card-cat-badge" style="text-transform: capitalize;">
-                ${escapeHTML(p.category_name || 'Electronics')}
+            <div style="position: absolute; top: 8px; left: 8px; z-index: 2;">
+              <span class="badge" style="background: rgba(79, 70, 229, 0.9); color: #fff; font-size: 0.68rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; text-transform: capitalize; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                ${escapeHTML((p.subcategory_name && p.subcategory_name !== p.category_name && p.subcategory_name !== 'General') ? p.subcategory_name : (p.category_name || 'Electronics'))}
               </span>
-              ${subcatBadge}
             </div>
 
             <div style="position: absolute; top: 8px; right: 8px; z-index: 2;">

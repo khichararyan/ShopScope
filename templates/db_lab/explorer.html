@@ -1,0 +1,200 @@
+{% extends 'db_lab/base_lab.html' %}
+
+{% block lab_content %}
+<div class="row" style="display: grid; grid-template-columns: 280px 1fr; gap: 1.5rem; align-items: start;">
+
+  <!-- Left Sidebar: Tables List -->
+  <div class="card p-3" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h3 class="h6 mb-0" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; color: var(--text-muted);">
+        <i class="fa-solid fa-database"></i> Database Tables ({{ tables|length }})
+      </h3>
+    </div>
+
+    <!-- Practice Tables Group -->
+    <div class="mb-3">
+      <div style="font-size: 0.75rem; font-weight: 700; color: #0284c7; text-transform: uppercase; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-flask"></i> Practice Tables (Curriculum)
+      </div>
+      <div class="d-flex flex-column gap-1">
+        {% for t in tables if t.is_practice %}
+        <a href="{{ url_for('db_lab.explorer', table=t.table_name) }}" 
+           class="d-flex justify-content-between align-items-center p-2 rounded text-decoration-none {% if selected_table == t.table_name %}bg-primary text-white{% else %}text-main hover-bg{% endif %}"
+           style="font-size: 0.85rem; border-radius: var(--radius-sm); transition: var(--transition);">
+          <span style="font-family: monospace; font-size: 0.8rem;">
+            <i class="fa-solid fa-table me-1" style="opacity: 0.7;"></i> {{ t.table_name }}
+          </span>
+          <span class="badge {% if selected_table == t.table_name %}badge-light text-dark{% else %}badge-primary{% endif %}" style="font-size: 0.7rem;">
+            {{ t.row_count }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Core Tables Group -->
+    <div>
+      <div style="font-size: 0.75rem; font-weight: 700; color: #7e22ce; text-transform: uppercase; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-shield-halved"></i> Core Production Tables
+      </div>
+      <div class="d-flex flex-column gap-1">
+        {% for t in tables if not t.is_practice %}
+        <a href="{{ url_for('db_lab.explorer', table=t.table_name) }}" 
+           class="d-flex justify-content-between align-items-center p-2 rounded text-decoration-none {% if selected_table == t.table_name %}bg-primary text-white{% else %}text-main hover-bg{% endif %}"
+           style="font-size: 0.85rem; border-radius: var(--radius-sm); transition: var(--transition);">
+          <span style="font-family: monospace; font-size: 0.8rem;">
+            <i class="fa-solid fa-table me-1" style="opacity: 0.7;"></i> {{ t.table_name }}
+          </span>
+          <span class="badge {% if selected_table == t.table_name %}badge-light text-dark{% else %}badge-primary{% endif %}" style="font-size: 0.7rem;">
+            {{ t.row_count }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Main Area: Selected Table Schema & Records Preview -->
+  <div class="d-flex flex-column gap-3">
+
+    <!-- Table Overview Banner -->
+    <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge" style="background: {% if schema.is_practice %}rgba(14, 165, 233, 0.15); color: #0284c7;{% else %}rgba(126, 34, 206, 0.15); color: #7e22ce;{% endif %} font-weight: 700; font-size: 0.75rem;">
+              {% if schema.is_practice %}Practice Sandbox Entity{% else %}Protected Core Entity{% endif %}
+            </span>
+            <span class="text-muted" style="font-size: 0.8rem;">
+              Total Records: <strong>{{ schema.total_rows }}</strong>
+            </span>
+          </div>
+          <h2 class="h4 mb-0" style="font-weight: 800; font-family: monospace; display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-table" style="color: var(--primary);"></i> {{ selected_table }}
+          </h2>
+        </div>
+
+        <!-- Quick actions -->
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('db_lab.sql_lab', q='SELECT * FROM ' ~ selected_table ~ ' LIMIT 25;') }}" class="btn btn-sm btn-primary">
+            <i class="fa-solid fa-play"></i> Query in SQL Lab
+          </a>
+          <form method="POST" action="{{ url_for('db_lab.api_export_csv') }}" style="display: inline;">
+            <input type="hidden" name="export_type" value="table">
+            <input type="hidden" name="table_name" value="{{ selected_table }}">
+            <button type="submit" class="btn btn-sm btn-outline">
+              <i class="fa-solid fa-download"></i> Export CSV
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Schema Definition Table -->
+    <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+      <h3 class="h6 mb-3" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-diagram-project" style="color: var(--primary);"></i> Schema Definition & Constraints ({{ schema.columns|length }} Columns)
+      </h3>
+
+      <div class="data-preview-table-container">
+        <table class="data-preview-table">
+          <thead>
+            <tr>
+              <th>Column Name</th>
+              <th>Data Type</th>
+              <th>Null Allowed</th>
+              <th>Key Constraint</th>
+              <th>Extra Attributes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for col in schema.columns %}
+            <tr>
+              <td style="font-family: monospace; font-weight: 700; color: var(--text-main);">
+                {% if col.key == 'PRI' %}
+                <i class="fa-solid fa-key" style="color: var(--warning); margin-right: 0.35rem;" title="Primary Key"></i>
+                {% elif col.key == 'MUL' or 'FK' in col.extra %}
+                <i class="fa-solid fa-link" style="color: var(--secondary); margin-right: 0.35rem;" title="Foreign Key"></i>
+                {% elif col.key == 'UNI' %}
+                <i class="fa-solid fa-fingerprint" style="color: var(--accent); margin-right: 0.35rem;" title="Unique"></i>
+                {% else %}
+                <i class="fa-regular fa-circle" style="color: var(--text-light); font-size: 0.65rem; margin-right: 0.45rem;"></i>
+                {% endif %}
+                {{ col.name }}
+              </td>
+              <td style="font-family: monospace; color: #4338ca;">{{ col.type }}</td>
+              <td>
+                {% if col.null == 'YES' %}
+                <span class="badge" style="background: var(--bg-body); color: var(--text-muted); border: 1px solid var(--border);">YES</span>
+                {% else %}
+                <span class="badge badge-warning" style="font-size: 0.7rem;">NOT NULL</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if col.key == 'PRI' %}
+                <span class="badge badge-warning" style="font-weight: 700;"><i class="fa-solid fa-key"></i> PRIMARY KEY</span>
+                {% elif col.key == 'MUL' or 'FK' in col.extra %}
+                <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 700;"><i class="fa-solid fa-link"></i> FOREIGN KEY</span>
+                {% elif col.key == 'UNI' %}
+                <span class="badge badge-success"><i class="fa-solid fa-fingerprint"></i> UNIQUE</span>
+                {% else %}
+                <span class="text-muted" style="font-size: 0.8rem;">-</span>
+                {% endif %}
+              </td>
+              <td style="font-size: 0.85rem; color: var(--text-muted); font-family: monospace;">
+                {{ col.extra or '-' }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Live Records Preview -->
+    <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 mb-0" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem;">
+          <i class="fa-solid fa-eye" style="color: var(--primary);"></i> Live Record Preview (First {{ records.rows|length }} of {{ records.total_count }} Rows)
+        </h3>
+      </div>
+
+      {% if records.rows and records.rows|length > 0 %}
+      <div class="data-preview-table-container">
+        <table class="data-preview-table">
+          <thead>
+            <tr>
+              {% for col in records.columns %}
+              <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in records.rows %}
+            <tr>
+              {% for col in records.columns %}
+              <td>
+                {% if row[col] is none %}
+                <span class="text-muted" style="font-style: italic;">NULL</span>
+                {% else %}
+                {{ row[col] }}
+                {% endif %}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="fa-regular fa-folder-open fa-2x mb-2" style="opacity: 0.5;"></i>
+        <p class="mb-0">Table is currently empty.</p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,347 @@
+{% extends 'db_lab/base_lab.html' %}
+
+{% block lab_content %}
+<div class="row" style="display: grid; grid-template-columns: 280px 1fr; gap: 1.5rem; align-items: start;">
+
+  <!-- Left Sidebar: Practice Tables Selector -->
+  <div class="card p-3" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+    <h3 class="h6 mb-3" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.8rem; color: var(--text-muted);">
+      <i class="fa-solid fa-flask"></i> Practice Tables
+    </h3>
+    <div class="d-flex flex-column gap-1">
+      {% for pt in practice_tables %}
+      <a href="{{ url_for('db_lab.data_manager', table=pt.name) }}" 
+         class="d-flex flex-column p-2 rounded text-decoration-none {% if selected_table == pt.name %}bg-primary text-white{% else %}text-main hover-bg{% endif %}"
+         style="border-radius: var(--radius-sm); transition: var(--transition);">
+        <span style="font-family: monospace; font-size: 0.85rem; font-weight: 700;">
+          <i class="fa-solid fa-table me-1"></i> {{ pt.name }}
+        </span>
+        <span style="font-size: 0.75rem; opacity: 0.85; margin-top: 0.2rem;">
+          {{ pt.description }}
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Right Main Area: Records Table & CRUD Modal -->
+  <div class="d-flex flex-column gap-3">
+
+    <!-- Header & Action Bar -->
+    <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <span class="badge" style="background: rgba(14, 165, 233, 0.15); color: #0284c7; font-weight: 700; font-size: 0.75rem;">
+            Practice Sandbox CRUD
+          </span>
+          <h2 class="h4 mb-0 mt-1" style="font-weight: 800; font-family: monospace;">
+            <i class="fa-solid fa-database" style="color: var(--primary);"></i> {{ selected_table }}
+          </h2>
+          <p class="text-muted mb-0 mt-1" style="font-size: 0.85rem;">
+            Add, update, or remove records using secure parameterized operations.
+          </p>
+        </div>
+
+        <div>
+          <button type="button" id="addNewRecordBtn" class="btn btn-primary" style="font-weight: 700;">
+            <i class="fa-solid fa-plus"></i> Add New Record
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Box for feedback -->
+    <div id="crudAlert" class="alert" style="display: none; font-size: 0.9rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm);"></div>
+
+    <!-- Records Table -->
+    <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 mb-0" style="font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">
+          Records ({{ records.total_count }} total)
+        </h3>
+      </div>
+
+      {% if records.rows and records.rows|length > 0 %}
+      <div class="data-preview-table-container">
+        <table class="data-preview-table" id="dataTable">
+          <thead>
+            <tr>
+              {% for col in records.columns %}
+              <th>{{ col }}</th>
+              {% endfor %}
+              <th style="text-align: right; width: 120px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set pk_col = schema.columns[0].name %}
+            {% for row in records.rows %}
+            <tr>
+              {% for col in records.columns %}
+              <td data-col="{{ col }}">
+                {% if row[col] is none %}
+                <span class="text-muted" style="font-style: italic;">NULL</span>
+                {% else %}
+                {{ row[col] }}
+                {% endif %}
+              </td>
+              {% endfor %}
+              <td style="text-align: right; white-space: nowrap;">
+                <button type="button" class="btn btn-sm btn-outline edit-btn" 
+                        data-pk-col="{{ pk_col }}" 
+                        data-pk-val="{{ row[pk_col] }}"
+                        title="Edit Record">
+                  <i class="fa-solid fa-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline delete-btn" 
+                        style="color: var(--danger); border-color: rgba(239, 68, 68, 0.3);"
+                        data-pk-col="{{ pk_col }}" 
+                        data-pk-val="{{ row[pk_col] }}"
+                        title="Delete Record">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="fa-regular fa-folder-open fa-2x mb-2" style="opacity: 0.5;"></i>
+        <p class="mb-0">No records found. Click <strong>Add New Record</strong> to insert one.</p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Add / Edit Record Modal -->
+<div id="recordModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card p-4" style="background: var(--bg-card); max-width: 550px; width: 100%; border-radius: var(--radius-md); box-shadow: var(--shadow-lg); max-height: 90vh; overflow-y: auto;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 id="modalTitle" class="h5 mb-0" style="font-weight: 700;">Add Record</h4>
+      <button type="button" id="closeModalBtn" class="btn btn-icon btn-sm" style="background: none; border: none; font-size: 1.1rem; cursor: pointer;">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form id="recordForm">
+      <input type="hidden" id="formMode" value="create">
+      <input type="hidden" id="formPkCol" value="{{ schema.columns[0].name }}">
+      <input type="hidden" id="formPkVal" value="">
+
+      <div class="d-flex flex-column gap-3">
+        {% for col in schema.columns %}
+        <div>
+          <label for="field_{{ col.name }}" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-main);">
+            {{ col.name }}
+            <span style="font-weight: normal; font-size: 0.75rem; color: var(--text-muted);">({{ col.type }})</span>
+            {% if col.null == 'NO' and 'AUTO' not in col.extra %}<span style="color: var(--danger);">*</span>{% endif %}
+            {% if 'AUTO' in col.extra %}<span class="badge" style="background: var(--bg-body); font-size: 0.65rem;">Auto</span>{% endif %}
+          </label>
+          <input type="{% if 'INT' in col.type or 'DECIMAL' in col.type %}number{% elif 'DATE' in col.type %}date{% else %}text{% endif %}" 
+                 {% if 'DECIMAL' in col.type %}step="0.01"{% endif %}
+                 id="field_{{ col.name }}" 
+                 name="{{ col.name }}" 
+                 class="form-control"
+                 placeholder="{% if 'AUTO' in col.extra %}Auto-generated identifier{% else %}Enter {{ col.name }}{% endif %}"
+                 {% if 'AUTO' in col.extra %}data-auto="true"{% endif %}
+                 style="font-size: 0.9rem; padding: 0.45rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); width: 100%; background: var(--bg-body); color: var(--text-main);">
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-4">
+        <button type="button" id="cancelModalBtn" class="btn btn-sm btn-outline">Cancel</button>
+        <button type="submit" id="saveRecordBtn" class="btn btn-sm btn-primary" style="font-weight: 700;">
+          Save Record
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card p-4" style="background: var(--bg-card); max-width: 450px; width: 100%; border-radius: var(--radius-md); box-shadow: var(--shadow-lg);">
+    <h4 class="h5 mb-2" style="font-weight: 700; color: var(--danger); display: flex; align-items: center; gap: 0.5rem;">
+      <i class="fa-solid fa-triangle-exclamation"></i> Confirm Delete
+    </h4>
+    <p style="font-size: 0.9rem; color: var(--text-main);">
+      Are you sure you want to delete record with <code id="deletePkDisplay"></code> from <strong>{{ selected_table }}</strong>?
+    </p>
+    <div class="d-flex justify-content-end gap-2 mt-3">
+      <button type="button" id="cancelDeleteBtn" class="btn btn-sm btn-outline">Cancel</button>
+      <button type="button" id="confirmDeleteBtn" class="btn btn-sm btn-danger" style="background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 700;">
+        Delete Record
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const table = '{{ selected_table }}';
+  const addBtn = document.getElementById('addNewRecordBtn');
+  const recordModal = document.getElementById('recordModal');
+  const modalTitle = document.getElementById('modalTitle');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+  const cancelModalBtn = document.getElementById('cancelModalBtn');
+  const recordForm = document.getElementById('recordForm');
+  const formMode = document.getElementById('formMode');
+  const formPkCol = document.getElementById('formPkCol');
+  const formPkVal = document.getElementById('formPkVal');
+  const crudAlert = document.getElementById('crudAlert');
+
+  const deleteModal = document.getElementById('deleteModal');
+  const deletePkDisplay = document.getElementById('deletePkDisplay');
+  const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+  const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+  let pendingDeletePkCol = null;
+  let pendingDeletePkVal = null;
+
+  function showAlert(msg, isSuccess) {
+    crudAlert.className = isSuccess ? 'alert alert-success' : 'alert alert-danger';
+    crudAlert.textContent = msg;
+    crudAlert.style.display = 'block';
+    window.scrollTo({ top: crudAlert.offsetTop - 100, behavior: 'smooth' });
+  }
+
+  // Open Add Modal
+  addBtn.addEventListener('click', function() {
+    formMode.value = 'create';
+    formPkVal.value = '';
+    modalTitle.textContent = 'Add Record to ' + table;
+    recordForm.reset();
+    // Enable or disable auto-increment field
+    document.querySelectorAll('[data-auto="true"]').forEach(el => {
+      el.disabled = true;
+      el.placeholder = '(Auto-generated)';
+    });
+    recordModal.style.display = 'flex';
+  });
+
+  // Close Modal
+  function closeModal() {
+    recordModal.style.display = 'none';
+  }
+  closeModalBtn.addEventListener('click', closeModal);
+  cancelModalBtn.addEventListener('click', closeModal);
+
+  // Edit Button Click
+  document.querySelectorAll('.edit-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const pkCol = this.getAttribute('data-pk-col');
+      const pkVal = this.getAttribute('data-pk-val');
+      const tr = this.closest('tr');
+
+      formMode.value = 'update';
+      formPkCol.value = pkCol;
+      formPkVal.value = pkVal;
+      modalTitle.textContent = 'Edit Record (' + pkCol + ' = ' + pkVal + ')';
+
+      tr.querySelectorAll('td[data-col]').forEach(td => {
+        const col = td.getAttribute('data-col');
+        const input = document.getElementById('field_' + col);
+        if (input) {
+          const text = td.textContent.trim();
+          input.value = text === 'NULL' ? '' : text;
+          if (input.getAttribute('data-auto') === 'true') {
+            input.disabled = true;
+          }
+        }
+      });
+
+      recordModal.style.display = 'flex';
+    });
+  });
+
+  // Submit Add / Edit Form
+  recordForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const mode = formMode.value;
+    const pkCol = formPkCol.value;
+    const pkVal = formPkVal.value;
+
+    const fields = {};
+    const formData = new FormData(recordForm);
+    formData.forEach((val, key) => {
+      if (val !== '') {
+        fields[key] = val;
+      }
+    });
+
+    const endpoint = mode === 'create' 
+      ? '{{ url_for("db_lab.api_data_create") }}'
+      : '{{ url_for("db_lab.api_data_update") }}';
+
+    const payload = mode === 'create'
+      ? { table_name: table, fields: fields }
+      : { table_name: table, pk_col: pkCol, pk_val: pkVal, fields: fields };
+
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    .then(res => res.json())
+    .then(data => {
+      closeModal();
+      if (data.status === 'success') {
+        showAlert(data.message, true);
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showAlert(data.message || 'Operation failed.', false);
+      }
+    })
+    .catch(err => {
+      closeModal();
+      showAlert('Communication error: ' + err, false);
+    });
+  });
+
+  // Delete Click
+  document.querySelectorAll('.delete-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      pendingDeletePkCol = this.getAttribute('data-pk-col');
+      pendingDeletePkVal = this.getAttribute('data-pk-val');
+      deletePkDisplay.textContent = pendingDeletePkCol + ' = ' + pendingDeletePkVal;
+      deleteModal.style.display = 'flex';
+    });
+  });
+
+  cancelDeleteBtn.addEventListener('click', function() {
+    deleteModal.style.display = 'none';
+  });
+
+  confirmDeleteBtn.addEventListener('click', function() {
+    deleteModal.style.display = 'none';
+    if (!pendingDeletePkCol || !pendingDeletePkVal) return;
+
+    fetch('{{ url_for("db_lab.api_data_delete") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        table_name: table,
+        pk_col: pendingDeletePkCol,
+        pk_val: pendingDeletePkVal
+      })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+        showAlert(data.message, true);
+        setTimeout(() => location.reload(), 800);
+      } else {
+        showAlert(data.message || 'Delete operation failed.', false);
+      }
+    })
+    .catch(err => {
+      showAlert('Delete error: ' + err, false);
+    });
+  });
+});
+</script>
+{% endblock %}

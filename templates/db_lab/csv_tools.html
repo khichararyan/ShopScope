@@ -1,0 +1,143 @@
+{% extends 'db_lab/base_lab.html' %}
+
+{% block lab_content %}
+<div class="row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+
+  <!-- CSV Import Card -->
+  <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+    <div class="mb-3">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge" style="background: rgba(14, 165, 233, 0.15); color: #0284c7; font-weight: 700; font-size: 0.75rem;">
+          Data Ingestion
+        </span>
+      </div>
+      <h3 class="h5 mb-1" style="font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-file-arrow-up" style="color: var(--secondary);"></i> Import CSV into Practice Table
+      </h3>
+      <p class="text-muted mb-0" style="font-size: 0.85rem;">
+        Upload a structured CSV file to insert rows into an isolated practice table. Core application tables are protected.
+      </p>
+    </div>
+
+    <div id="importAlert" class="alert" style="display: none; font-size: 0.85rem; padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); margin-bottom: 1rem;"></div>
+
+    <form id="csvImportForm" enctype="multipart/form-data">
+      <div class="mb-3">
+        <label for="importTableSelect" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-main);">
+          Target Practice Table:
+        </label>
+        <select id="importTableSelect" name="table_name" class="form-select" style="font-size: 0.9rem; padding: 0.45rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); width: 100%; background: var(--bg-body); color: var(--text-main);" required>
+          {% for pt in practice_tables %}
+          <option value="{{ pt.name }}">{{ pt.name }} ({{ pt.description }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label for="csvFileInput" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-main);">
+          Select CSV File:
+        </label>
+        <input type="file" id="csvFileInput" name="file" accept=".csv,text/csv" class="form-control" style="font-size: 0.85rem; padding: 0.45rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); width: 100%; background: var(--bg-body); color: var(--text-main);" required>
+        <small class="text-muted" style="display: block; margin-top: 0.25rem;">
+          CSV header row must contain column names matching the target table.
+        </small>
+      </div>
+
+      <button type="submit" id="submitImportBtn" class="btn btn-primary" style="font-weight: 700; width: 100%;">
+        <i class="fa-solid fa-cloud-arrow-up"></i> Upload and Import Records
+      </button>
+    </form>
+  </div>
+
+  <!-- CSV Export Card -->
+  <div class="card p-4" style="background: var(--bg-card); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); border: 1px solid var(--border);">
+    <div class="mb-3">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #047857; font-weight: 700; font-size: 0.75rem;">
+          Data Export
+        </span>
+      </div>
+      <h3 class="h5 mb-1" style="font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-file-arrow-down" style="color: var(--accent);"></i> Export Table to CSV
+      </h3>
+      <p class="text-muted mb-0" style="font-size: 0.85rem;">
+        Download complete table records formatted as standard comma-separated values (CSV).
+      </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('db_lab.api_export_csv') }}">
+      <input type="hidden" name="export_type" value="table">
+
+      <div class="mb-3">
+        <label for="exportTableSelect" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-main);">
+          Select Table to Export:
+        </label>
+        <select id="exportTableSelect" name="table_name" class="form-select" style="font-size: 0.9rem; padding: 0.45rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); width: 100%; background: var(--bg-body); color: var(--text-main);">
+          <optgroup label="Practice Tables">
+            {% for pt in practice_tables %}
+            <option value="{{ pt.name }}">{{ pt.name }}</option>
+            {% endfor %}
+          </optgroup>
+          <optgroup label="Core Tables">
+            <option value="products">products (Catalog)</option>
+            <option value="categories">categories</option>
+            <option value="customers">customers</option>
+            <option value="orders">orders</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div style="background: var(--bg-body); padding: 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 1.5rem; font-size: 0.8rem; color: var(--text-muted);">
+        <i class="fa-solid fa-info-circle" style="color: var(--secondary);"></i> Generated CSV includes column headers and up to 5,000 records. Sensitive columns (such as password hashes) are excluded.
+      </div>
+
+      <button type="submit" class="btn btn-outline" style="font-weight: 700; width: 100%;">
+        <i class="fa-solid fa-download"></i> Download CSV File
+      </button>
+    </form>
+  </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const form = document.getElementById('csvImportForm');
+  const alertBox = document.getElementById('importAlert');
+  const submitBtn = document.getElementById('submitImportBtn');
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Importing Records...';
+    alertBox.style.display = 'none';
+
+    const formData = new FormData(form);
+
+    fetch('{{ url_for("db_lab.api_import_csv") }}', {
+      method: 'POST',
+      body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload and Import Records';
+
+      alertBox.className = data.status === 'success' ? 'alert alert-success' : 'alert alert-danger';
+      alertBox.textContent = data.message;
+      alertBox.style.display = 'block';
+
+      if (data.status === 'success') {
+        form.reset();
+      }
+    })
+    .catch(err => {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload and Import Records';
+      alertBox.className = 'alert alert-danger';
+      alertBox.textContent = 'Network or server communication error.';
+      alertBox.style.display = 'block';
+    });
+  });
+});
+</script>
+{% endblock %}

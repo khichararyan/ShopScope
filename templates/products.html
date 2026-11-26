@@ -347,21 +347,23 @@
                data-brand="{{ p.brand or '' }}"
                data-title="{{ p.title }}">
             <div class="card-img-wrap">
-              <div style="position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2;">
-                <span class="badge badge-primary card-cat-badge" style="text-transform: capitalize; font-size: 0.68rem; padding: 2px 7px; border-radius: 4px;">
-                  {{ p.category_name }}
+              <div style="position: absolute; top: 8px; left: 8px; z-index: 2;">
+                {% set display_cat = p.subcategory_name if (p.subcategory_name and p.subcategory_name != p.category_name and p.subcategory_name != 'General') else p.category_name %}
+                <span class="badge" style="background: rgba(79, 70, 229, 0.9); color: #fff; font-size: 0.68rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; text-transform: capitalize; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                  {{ display_cat }}
                 </span>
-                {% if p.subcategory_name and p.subcategory_name != p.category_name %}
-                <span class="badge" style="background: rgba(14, 165, 233, 0.9); color: #fff; font-size: 0.65rem; border-radius: 4px; padding: 2px 6px;">
-                  {{ p.subcategory_name }}
-                </span>
-                {% endif %}
               </div>
 
               <div style="position: absolute; top: 8px; right: 8px; z-index: 2;">
+                {% if p.is_demo %}
+                <span class="badge" style="background: rgba(100, 116, 139, 0.9); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;" title="Sample demo catalog product">
+                  <i class="fa-solid fa-flask"></i> Sample Item
+                </span>
+                {% else %}
                 <span class="badge" style="background: rgba(16, 185, 129, 0.9); color: #fff; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px;" title="Verified live retailer product">
                   <i class="fa-solid fa-circle-check"></i> Verified Store
                 </span>
+                {% endif %}
               </div>
 
               <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; text-decoration: none;">

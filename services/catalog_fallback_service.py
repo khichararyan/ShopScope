@@ -96,7 +96,7 @@ def _init_catalog():
         safe_listings = [l for l in enriched_listings if l.get('is_safe_to_visit')]
         if safe_listings:
             safe_listings.sort(key=lambda x: (
-                0 if x.get('retailer_code') in ('amazon_in', 'flipkart') else 1,
+                0 if (x.get('link_status') == 'verified_exact' and x.get('retailer_code') in ('amazon_in', 'flipkart')) else (1 if x.get('retailer_code') in ('amazon_in', 'flipkart') else 2),
                 x['selling_price']
             ))
             best_safe = safe_listings[0]

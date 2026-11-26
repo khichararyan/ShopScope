@@ -76,7 +76,7 @@
     })();
   </script>
   
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261126c">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <!-- Chart.js for Interactive Visualizations -->
@@ -141,6 +141,11 @@
         <li>
           <a href="{{ url_for('products.sample_products_page') }}" class="nav-link {% if request.endpoint == 'products.sample_products_page' %}active{% endif %}" title="Academic DBMS demonstration catalog">
             <i class="fa-solid fa-flask"></i> Sample Catalog
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('db_lab.sql_lab') }}" class="nav-link {% if request.endpoint and 'db_lab.' in request.endpoint %}active{% endif %}" title="Interactive DBMS Query Lab & Practice Schema">
+            <i class="fa-solid fa-terminal"></i> Database Lab <span class="badge badge-primary" style="font-size: 0.65rem; background: #0284c7;">DBMS</span>
           </a>
         </li>
         <li>

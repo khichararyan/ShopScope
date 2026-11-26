@@ -144,6 +144,13 @@ RETAILER_NAMES = {
     'reliance_digital': 'Reliance Digital'
 }
 
+RETAILER_HOMEPAGES = {
+    'amazon_in': 'https://www.amazon.in',
+    'flipkart': 'https://www.flipkart.com',
+    'croma': 'https://www.croma.com',
+    'reliance_digital': 'https://www.reliancedigital.in'
+}
+
 # Accessory keywords to detect case/cover/cable mismatches
 ACCESSORY_KEYWORDS = [
     'case', 'cover', 'tempered-glass', 'screen-protector', 'screen-guard',
@@ -349,6 +356,9 @@ class ProductLinkValidator:
 
         # Reject bare homepages
         if not path or path == '/':
+            result['status'] = 'unavailable'
+            result['status_label'] = 'Product link unavailable'
+            result['is_safe_to_visit'] = False
             result['reason'] = f'URL points to generic homepage of {result["retailer_name"]}'
             return result
 
@@ -500,35 +510,33 @@ class ProductLinkValidator:
         return bool(res.get('is_safe_to_visit', False))
 
     @classmethod
-    def get_resilient_store_url(cls, retailer_code: Optional[str], product_title: Optional[str],
+    def get_resilient_store_url(cls, retailer_code: Optional[str], product_title: Optional[str] = None,
                                 raw_url: Optional[str] = None, variant_details: Optional[str] = None) -> str:
         """
         Returns a guaranteed working outbound store URL.
         1. If raw_url is a verified authentic direct PDP link and safe to visit, returns clean_url.
-        2. If raw_url is missing, unverified, or points to a known dead SKU (e.g. Reliance 493912440),
-           returns the official retailer product search query.
+        2. If raw_url is missing, unverified, or points to a known dead SKU, returns official retailer search query or verified store homepage.
         Guarantees users never see 404 or dead pages.
         """
         import urllib.parse
-
         code = (retailer_code or 'amazon_in').strip().lower()
         if raw_url:
             val = cls.validate_link(raw_url, code, product_title, variant_details)
             if val.get('is_safe_to_visit') and val.get('clean_url'):
                 return val['clean_url']
 
-        # Clean title to extract key product terms for search
-        clean_title = re.sub(r'[\(\),/-]', ' ', product_title or '').strip()
-        words = [w for w in clean_title.split() if w.lower() not in ('with', 'for', 'and', 'chip', 'inch', 'display')][:6]
-        search_str = ' '.join(words) if words else (product_title or 'electronics')
-        q = urllib.parse.quote_plus(search_str)
+        if product_title:
+            clean_title = re.sub(r'[\(\),/-]', ' ', product_title).strip()
+            words = [w for w in clean_title.split() if w.lower() not in ('with', 'for', 'and', 'chip', 'inch', 'display')][:6]
+            search_str = ' '.join(words) if words else product_title
+            q = urllib.parse.quote_plus(search_str)
+            if code == 'amazon_in':
+                return f"https://www.amazon.in/s?k={q}"
+            elif code == 'flipkart':
+                return f"https://www.flipkart.com/search?q={q}"
+            elif code == 'croma':
+                return f"https://www.croma.com/searchB?q={q}%3Arelevance&text={q}"
+            elif code == 'reliance_digital':
+                return f"https://www.reliancedigital.in/search?q={q}"
 
-        if code == 'amazon_in':
-            return f"https://www.amazon.in/s?k={q}"
-        elif code == 'flipkart':
-            return f"https://www.flipkart.com/search?q={q}"
-        elif code == 'croma':
-            return f"https://www.croma.com/searchB?q={q}%3Arelevance&text={q}"
-        elif code == 'reliance_digital':
-            return f"https://www.reliancedigital.in/search?q={q}"
-        return f"https://www.google.com/search?q={q}"
+        return RETAILER_HOMEPAGES.get(code, 'https://www.amazon.in')

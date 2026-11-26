@@ -130,12 +130,64 @@ def normalize_product_image_data(data: Any, category: Optional[str] = None, subc
     if isinstance(data, dict):
         pid = data.get('product_id')
 
-    # If a high-res local image exists for this product ID, use it as the primary fallback
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     local_photo_fallback = None
     if pid and str(pid).isdigit():
-        local_path = f"static/images/products/{pid}.jpg"
+        local_path = os.path.join(base_dir, 'static', 'images', 'products', f"{pid}.jpg")
         if os.path.exists(local_path):
             local_photo_fallback = f"/static/images/products/{pid}.jpg"
+
+    # Secondary title keyword photo matcher
+    if not local_photo_fallback and isinstance(data, dict):
+        title = (data.get('title') or data.get('product_name') or '').lower()
+        if 'macbook' in title:
+            local_photo_fallback = '/static/images/products/9.jpg'
+        elif 'sn850x' in title or 'wd_black' in title or 'western digital' in title:
+            local_photo_fallback = '/static/images/products/14.jpg'
+        elif 'iphone 15 pro max' in title:
+            local_photo_fallback = '/static/images/products/1.jpg'
+        elif 'iphone 14' in title:
+            local_photo_fallback = '/static/images/products/2.jpg'
+        elif 'iphone 15' in title:
+            local_photo_fallback = '/static/images/products/1.jpg'
+        elif 's24 ultra' in title:
+            local_photo_fallback = '/static/images/products/3.jpg'
+        elif 's23 fe' in title or 'galaxy s24' in title or 'galaxy s23' in title:
+            local_photo_fallback = '/static/images/products/4.jpg'
+        elif 'oneplus 12' in title:
+            local_photo_fallback = '/static/images/products/5.jpg'
+        elif 'pixel 8 pro' in title:
+            local_photo_fallback = '/static/images/products/6.jpg'
+        elif 'pixel 8' in title:
+            local_photo_fallback = '/static/images/products/7.jpg'
+        elif 'xiaomi 14' in title:
+            local_photo_fallback = '/static/images/products/8.jpg'
+        elif 'spectre' in title:
+            local_photo_fallback = '/static/images/products/10.jpg'
+        elif 'inspiron' in title or 'xps' in title or 'thinkpad' in title:
+            local_photo_fallback = '/static/images/products/11.jpg'
+        elif 'zenbook' in title:
+            local_photo_fallback = '/static/images/products/12.jpg'
+        elif 'swift go' in title:
+            local_photo_fallback = '/static/images/products/13.jpg'
+        elif 't7' in title:
+            local_photo_fallback = '/static/images/products/15.jpg'
+        elif 'p3 plus' in title or 'crucial' in title or 'sandisk' in title or 'elements' in title:
+            local_photo_fallback = '/static/images/products/16.jpg'
+        elif 'wh-1000xm' in title or 'sony' in title:
+            local_photo_fallback = '/static/images/products/17.jpg'
+        elif 'quietcomfort' in title or 'bose' in title:
+            local_photo_fallback = '/static/images/products/18.jpg'
+        elif 'airpods' in title:
+            local_photo_fallback = '/static/images/products/19.jpg'
+        elif 'momentum' in title or 'nirvana' in title or 'sennheiser' in title or 'boat' in title:
+            local_photo_fallback = '/static/images/products/20.jpg'
+        elif 'odyssey' in title:
+            local_photo_fallback = '/static/images/products/21.jpg'
+        elif 'nitro' in title or 'ultragear' in title:
+            local_photo_fallback = '/static/images/products/22.jpg'
+        elif 's2722qc' in title or 'monitor' in title or 'display' in title:
+            local_photo_fallback = '/static/images/products/23.jpg'
 
     fallback = local_photo_fallback or get_category_fallback_image(category, subcategory)
     extracted = extract_raw_image_url(data)

@@ -138,6 +138,7 @@ def create_app():
     from routes.csv_routes import csv_bp
     from routes.retailer_routes import retailer_bp
     from routes.alert_routes import alert_bp
+    from routes.db_lab_routes import db_lab_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(product_bp)
@@ -150,6 +151,7 @@ def create_app():
     app.register_blueprint(csv_bp)
     app.register_blueprint(retailer_bp)
     app.register_blueprint(alert_bp)
+    app.register_blueprint(db_lab_bp)
 
     # Error handlers
     from werkzeug.exceptions import HTTPException

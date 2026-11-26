@@ -297,12 +297,8 @@
                   <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="padding: 0.2rem 0.45rem; font-size: 0.7rem; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; cursor: not-allowed;" title="{{ rl.link_tooltip or 'Product Variant Mismatch' }}">
                     <i class="fa-solid fa-triangle-exclamation"></i> Mismatch
                   </button>
-                  {% elif rl.clean_url %}
-                  <a href="{{ rl.clean_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm store-visit-btn" style="padding: 0.2rem 0.45rem; font-size: 0.7rem; color: #059669; border-color: #a7f3d0; text-decoration: none;" title="Visit store listing on {{ rl.retailer_name }}">
-                    Visit <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                  </a>
-                  {% elif rl.product_url and rl.product_url|is_valid_url %}
-                  <a href="{{ rl.product_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm store-visit-btn" style="padding: 0.2rem 0.45rem; font-size: 0.7rem; color: #059669; border-color: #a7f3d0; text-decoration: none;" title="Visit store listing on {{ rl.retailer_name }}">
+                  {% elif rl.clean_url or (rl.product_url and rl.product_url|is_valid_url) %}
+                  <a href="{{ url_for('products.visit_retailer_store', product_id=p.product_id, retailer_code=rl.retailer_code) if p.product_id else (rl.clean_url or rl.product_url) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm store-visit-btn" style="padding: 0.2rem 0.45rem; font-size: 0.7rem; color: #059669; border-color: #a7f3d0; text-decoration: none;" title="Visit store listing on {{ rl.retailer_name }}">
                     Visit <i class="fa-solid fa-arrow-up-right-from-square"></i>
                   </a>
                   {% else %}
