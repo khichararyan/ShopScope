@@ -77,8 +77,9 @@ KNOWN_ERROR_22_ASINS = {
     'B09DTG99GH',  # Synthetic BenQ
 }
 
-# Known synthetic Flipkart FSNs that redirect to generic All Categories
+# Known synthetic Flipkart FSNs that redirect to generic All Categories or cause E002 errors
 KNOWN_GENERIC_CATEGORY_FSNS = {
+    'itm129a0f023058a',  # MacBook Pro 14 M3 Pro delisted SKU (causes Error E002)
     'itm5a84bf4cb9a6c',  # Samsung Galaxy S24 Ultra
     'itmd5b9f7a7837df',  # Samsung Galaxy S23 FE
     'itm5b94fef4cb9a6',  # Google Pixel 8 Pro
@@ -87,6 +88,7 @@ KNOWN_GENERIC_CATEGORY_FSNS = {
     'itm5a84bf4cb9a6f',  # MacBook Pro 14
     'itmd5b9f7a7837dg',  # HP Spectre
     'itm2c9c7f965d1d8',  # Dell Inspiron
+    'itm25979ad46e8c8',  # Google Pixel 8 Pro
     'itm5a84bf4cb9a71',  # Asus ZenBook
     'itm5a84bf4cb9a72',  # Acer Swift
     'itm878b404d7c04e',  # Sony WH-1000XM4

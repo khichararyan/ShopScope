@@ -208,7 +208,7 @@ EXPANDED_PRODUCTS = [
         'image_url': '/static/images/products/9.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CM5SRXP8', 'price': 189990.00, 'mrp': 199900.00, 'url': 'https://www.amazon.in/dp/B0CM5SRXP8'},
-            {'retailer_code': 'flipkart', 'sku': 'itm129a0f023058a', 'price': 194900.00, 'mrp': 199900.00, 'url': 'https://www.flipkart.com/apple-macbook-pro-m3-pro-18-gb-512-gb-ssd-macos-sonoma-mrw13hn-a/p/itm129a0f023058a'},
+            {'retailer_code': 'flipkart', 'sku': 'flipkart_search', 'price': 194900.00, 'mrp': 199900.00, 'url': 'https://www.flipkart.com/search?q=Apple+MacBook+Pro+14+M3+Pro'},
             {'retailer_code': 'croma', 'sku': '302890', 'price': 194900.00, 'mrp': 199900.00, 'url': 'https://www.croma.com/apple-macbook-pro-14-m3-pro-18gb-512gb-space-black/p/302890'},
             {'retailer_code': 'reliance_digital', 'sku': '493912440', 'price': 199900.00, 'mrp': 199900.00, 'url': 'https://www.reliancedigital.in'}
         ]

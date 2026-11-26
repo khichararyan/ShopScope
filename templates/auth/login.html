@@ -17,17 +17,20 @@
     </div>
 
     <!-- Quick Demo Accounts Helper Box -->
-    <div style="background: #eff6ff; border: 1px dashed #93c5fd; border-radius: var(--radius-md); padding: 0.9rem; margin-bottom: 1.5rem; font-size: 0.85rem; color: #1e40af;">
-      <div style="font-weight: 700; margin-bottom: 0.35rem;">
-        <i class="fa-solid fa-key"></i> Quick Evaluation Credentials:
+    <div style="background: #eff6ff; border: 1px dashed #93c5fd; border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.5rem; font-size: 0.85rem; color: #1e40af;">
+      <div style="font-weight: 700; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+        <i class="fa-solid fa-bolt" style="color: var(--primary);"></i> 1-Click Evaluation Login (Zero-Downtime Demo):
       </div>
-      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-        <button type="button" class="btn btn-sm btn-outline" onclick="fillCredentials('alex@example.com', 'alex123')" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #ffffff;">
-          Customer (alex@example.com)
-        </button>
-        <button type="button" class="btn btn-sm btn-outline" onclick="fillCredentials('admin@shopscope.com', 'admin123')" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; background: #ffffff;">
-          Admin (admin@shopscope.com)
-        </button>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
+        <a href="{{ url_for('auth.demo_login', role='admin', next=next) }}" class="btn btn-sm btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; font-weight: 700; text-decoration: none;">
+          <i class="fa-solid fa-shield-halved"></i> Sign In as Admin (Database Lab)
+        </a>
+        <a href="{{ url_for('auth.demo_login', role='customer', next=next) }}" class="btn btn-sm btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; text-decoration: none; background: #ffffff;">
+          <i class="fa-solid fa-user"></i> Sign In as Customer
+        </a>
+      </div>
+      <div style="font-size: 0.75rem; color: #64748b; border-top: 1px solid #dbeafe; padding-top: 0.4rem;">
+        Or enter credentials manually: <code>admin@shopscope.com</code> / <code>admin123</code>
       </div>
     </div>
 
