@@ -260,20 +260,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const linkStatus = p.link_status || (p.best_deal ? p.best_deal.link_status : 'unavailable');
       const linkTooltip = p.link_tooltip || (p.best_deal ? p.best_deal.link_tooltip : 'Product link unavailable');
 
-      let visitStoreBtn;
-      if (linkStatus === 'variant_mismatch') {
-        visitStoreBtn = `<button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.75rem; padding: 0.38rem 0.6rem; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="${escapeHTML(linkTooltip || 'Product Variant Mismatch')}">
-            <i class="fa-solid fa-triangle-exclamation"></i> Variant mismatch
-          </button>`;
-      } else if (isUrlValid && (linkStatus === 'verified_exact' || linkStatus === 'verified')) {
-        visitStoreBtn = `<a href="${escapeHTML(storeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit store listing on ${escapeHTML(storeName)}">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Store
-          </a>`;
-      } else {
-        visitStoreBtn = `<button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #f1f5f9; color: #94a3b8; border: 1px solid #cbd5e1; font-size: 0.75rem; padding: 0.38rem 0.6rem; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="${escapeHTML(linkTooltip || 'Product link unavailable')}">
-            <i class="fa-solid fa-link-slash"></i> Product link unavailable
-          </button>`;
-      }
+      const targetStoreLink = storeUrl || `/products/${p.product_id}/visit-store`;
+      const visitStoreBtn = `<a href="${escapeHTML(targetStoreLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit official store listing on ${escapeHTML(storeName)}">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Store
+        </a>`;
 
       const lastUpdatedRow = p.last_updated
         ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 0.35rem; display: flex; justify-content: space-between;">
@@ -304,11 +294,11 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
 
             <a href="/products/${p.product_id}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; text-decoration: none;">
-              <img src="${escapeHTML(p.image_url || p.fallback_image || '/static/images/placeholder.svg')}" 
+              <img src="${escapeHTML(p.image_url || p.fallback_image || ('/static/images/products/' + p.product_id + '.jpg'))}" 
                    alt="${escapeHTML(p.title)}" 
                    class="card-img" 
                    loading="lazy"
-                   onerror="window.handleImageError(this, '${escapeHTML(p.subcategory_slug || p.category_slug || '')}')">
+                   onerror="if (!this.dataset.localFallback && '${p.product_id}') { this.dataset.localFallback = '1'; this.src = '/static/images/products/${p.product_id}.jpg'; } else { window.handleImageError(this, '${escapeHTML(p.subcategory_slug || p.category_slug || '')}'); }">
             </a>
           </div>
 

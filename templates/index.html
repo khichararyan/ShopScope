@@ -375,11 +375,11 @@
             {{ p.category_name }}
           </span>
           <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; text-decoration: none;">
-            <img src="{{ p.image_url or p.fallback_image or '/static/images/placeholder.svg' }}" 
+            <img src="{{ p.image_url or p.fallback_image or ('/static/images/products/' ~ p.product_id ~ '.jpg') }}" 
                  alt="{{ p.title }}" 
                  class="card-img" 
                  loading="lazy"
-                 onerror="window.handleImageError(this, '{{ p.category_slug or p.category_name or '' }}')">
+                 onerror="if (!this.dataset.localFallback && '{{ p.product_id }}') { this.dataset.localFallback = '1'; this.src = '/static/images/products/{{ p.product_id }}.jpg'; } else { window.handleImageError(this, '{{ p.category_slug or p.category_name or '' }}'); }">
           </a>
         </div>
 

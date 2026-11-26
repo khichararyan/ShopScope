@@ -120,15 +120,27 @@ def normalize_product_image_data(data: Any, category: Optional[str] = None, subc
     Normalizes product image data into a robust dictionary:
     {
         'image_url': str (usable URL),
-        'fallback_image': str (category SVG fallback),
+        'fallback_image': str (category SVG or local product photo fallback),
         'has_valid_image': bool (True if genuine image URL exists),
         'image_source_type': 'source_url' | 'fallback'
     }
     """
-    fallback = get_category_fallback_image(category, subcategory)
+    import os
+    pid = None
+    if isinstance(data, dict):
+        pid = data.get('product_id')
+
+    # If a high-res local image exists for this product ID, use it as the primary fallback
+    local_photo_fallback = None
+    if pid and str(pid).isdigit():
+        local_path = f"static/images/products/{pid}.jpg"
+        if os.path.exists(local_path):
+            local_photo_fallback = f"/static/images/products/{pid}.jpg"
+
+    fallback = local_photo_fallback or get_category_fallback_image(category, subcategory)
     extracted = extract_raw_image_url(data)
 
-    if extracted and is_valid_image_url(extracted):
+    if extracted and is_valid_image_url(extracted) and not any(p in extracted.lower() for p in ('placeholder', 'fake_image')):
         return {
             'image_url': extracted,
             'fallback_image': fallback,
@@ -136,11 +148,13 @@ def normalize_product_image_data(data: Any, category: Optional[str] = None, subc
             'image_source_type': 'source_url'
         }
 
+    # If no valid external URL, use local photo if available, otherwise category fallback
+    active_img = local_photo_fallback or fallback
     return {
-        'image_url': fallback,
+        'image_url': active_img,
         'fallback_image': fallback,
-        'has_valid_image': False,
-        'image_source_type': 'fallback'
+        'has_valid_image': bool(local_photo_fallback),
+        'image_source_type': 'local_photo' if local_photo_fallback else 'fallback'
     }
 
 def normalize_product_dict(raw: Dict[str, Any]) -> Dict[str, Any]:

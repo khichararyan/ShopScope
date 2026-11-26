@@ -807,6 +807,107 @@ def product_detail(product_id):
         reviews=reviews
     )
 
+@product_bp.route('/products/<int:product_id>/visit-store')
+def visit_store(product_id):
+    """
+    Safely redirects user to the best verified store deal for this product.
+    Guarantees no 404s by falling back to official live search query if direct PDP is unverified.
+    """
+    from services.product_link_validator import ProductLinkValidator
+    title = ''
+    target_url = None
+    ret_code = 'amazon_in'
+
+    try:
+        with get_db_cursor(commit=False, dictionary=True) as cursor:
+            cursor.execute("SELECT title, brand, model_number, variant_details FROM products WHERE product_id = %s;", (product_id,))
+            prod = cursor.fetchone()
+            if prod:
+                title = prod['title']
+                cursor.execute("""
+                    SELECT rp.product_url, r.retailer_code
+                    FROM retailer_products rp
+                    JOIN retailers r ON rp.retailer_id = r.retailer_id
+                    WHERE rp.product_id = %s
+                    ORDER BY 
+                        CASE WHEN r.retailer_code IN ('amazon_in', 'flipkart') THEN 0 ELSE 1 END ASC,
+                        rp.selling_price ASC;
+                """, (product_id,))
+                deal = cursor.fetchone()
+                if deal:
+                    target_url = deal.get('product_url')
+                    ret_code = deal.get('retailer_code') or 'amazon_in'
+    except Exception:
+        prod = None
+
+    if not title:
+        from services.catalog_fallback_service import CatalogFallbackService
+        fallback_prod = CatalogFallbackService.get_product_by_id(product_id)
+        if fallback_prod:
+            title = fallback_prod.get('title', '')
+            best = fallback_prod.get('best_deal') or {}
+            target_url = best.get('product_url') or best.get('clean_url')
+            ret_code = best.get('retailer_code') or 'amazon_in'
+
+    if not title:
+        return redirect(url_for('products.product_explorer'))
+
+    resilient_url = ProductLinkValidator.get_resilient_store_url(
+        retailer_code=ret_code,
+        product_title=title,
+        raw_url=target_url
+    )
+    return redirect(resilient_url, code=302)
+
+@product_bp.route('/products/<int:product_id>/visit/<retailer_code>')
+def visit_retailer_store(product_id, retailer_code):
+    """
+    Safely redirects user to a specific retailer's official listing or live product search.
+    Guarantees that clicking Amazon, Flipkart, Croma, or Reliance Digital never results in a 404.
+    """
+    from services.product_link_validator import ProductLinkValidator
+    title = ''
+    target_url = None
+
+    try:
+        with get_db_cursor(commit=False, dictionary=True) as cursor:
+            cursor.execute("SELECT title, brand, model_number, variant_details FROM products WHERE product_id = %s;", (product_id,))
+            prod = cursor.fetchone()
+            if prod:
+                title = prod['title']
+                cursor.execute("""
+                    SELECT rp.product_url
+                    FROM retailer_products rp
+                    JOIN retailers r ON rp.retailer_id = r.retailer_id
+                    WHERE rp.product_id = %s AND r.retailer_code = %s
+                    LIMIT 1;
+                """, (product_id, retailer_code))
+                deal = cursor.fetchone()
+                if deal:
+                    target_url = deal.get('product_url')
+    except Exception:
+        prod = None
+
+    if not title:
+        from services.catalog_fallback_service import CatalogFallbackService
+        fallback_prod = CatalogFallbackService.get_product_by_id(product_id)
+        if fallback_prod:
+            title = fallback_prod.get('title', '')
+            for l in fallback_prod.get('listings', []):
+                if l.get('retailer_code') == retailer_code:
+                    target_url = l.get('product_url') or l.get('clean_url') or l.get('raw_url')
+                    break
+
+    if not title:
+        return redirect(url_for('products.product_explorer'))
+
+    resilient_url = ProductLinkValidator.get_resilient_store_url(
+        retailer_code=retailer_code,
+        product_title=title,
+        raw_url=target_url
+    )
+    return redirect(resilient_url, code=302)
+
 @product_bp.route('/products/<int:product_id>/reviews/add', methods=['POST'])
 def add_product_review(product_id):
     """

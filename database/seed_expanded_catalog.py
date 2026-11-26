@@ -33,7 +33,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 159900.00,
         'rating_rate': 4.8,
         'rating_count': 1890,
-        'image_url': 'https://m.media-amazon.com/images/I/81fxjeu8fdL._SX679_.jpg',
+        'image_url': '/static/images/products/1.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CHX64TNV', 'price': 148900.00, 'mrp': 159900.00, 'url': 'https://www.amazon.in/dp/B0CHX64TNV'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGTAGPXKHHZNZ9', 'price': 149900.00, 'mrp': 159900.00, 'url': 'https://www.flipkart.com/apple-iphone-15-pro-max-blue-titanium-256-gb/p/itm2c9c7f965d1d6'},
@@ -54,7 +54,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 69900.00,
         'rating_rate': 4.6,
         'rating_count': 6420,
-        'image_url': 'https://m.media-amazon.com/images/I/618Bb+QzCmL._SX679_.jpg',
+        'image_url': '/static/images/products/2.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0BDHX8Z63', 'price': 56999.00, 'mrp': 69900.00, 'url': 'https://www.amazon.in/dp/B0BDHX8Z63'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGHWFHNX99AZG8', 'price': 57999.00, 'mrp': 69900.00, 'url': 'https://www.flipkart.com/apple-iphone-14-starlight-128-gb/p/itm3485a56f681ef'},
@@ -75,7 +75,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 144999.00,
         'rating_rate': 4.7,
         'rating_count': 1420,
-        'image_url': 'https://m.media-amazon.com/images/I/71cxeeBgSBL._SX679_.jpg',
+        'image_url': '/static/images/products/3.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CS5Z3T4M', 'price': 139999.00, 'mrp': 144999.00, 'url': 'https://www.amazon.in/dp/B0CS5Z3T4M'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGW4T9YZZTYG6H', 'price': 141999.00, 'mrp': 144999.00, 'url': 'https://www.flipkart.com/samsung-galaxy-s24-ultra-5g-titanium-gray-512-gb/p/itm5a84bf4cb9a6c'},
@@ -96,9 +96,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 59999.00,
         'rating_rate': 4.3,
         'rating_count': 3240,
-        'image_url': 'https://m.media-amazon.com/images/I/71qGismu6NL._SX679_.jpg',
+        'image_url': '/static/images/products/4.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CJ5D22V9', 'price': 38999.00, 'mrp': 59999.00, 'url': 'https://www.amazon.in/dp/B0CJ5D22V9'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CJXPYJC3', 'price': 38999.00, 'mrp': 59999.00, 'url': 'https://www.amazon.in/dp/B0CJXPYJC3'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGSFGHZ97HH8ZX', 'price': 37999.00, 'mrp': 59999.00, 'url': 'https://www.flipkart.com/samsung-galaxy-s23-fe-mint-128-gb/p/itmd5b9f7a7837df'},
             {'retailer_code': 'croma', 'sku': '301844', 'price': 39990.00, 'mrp': 59999.00, 'url': 'https://www.croma.com/samsung-galaxy-s23-fe-5g-128gb-mint/p/301844'},
             {'retailer_code': 'reliance_digital', 'sku': '493911245', 'price': 38990.00, 'mrp': 59999.00, 'url': 'https://www.reliancedigital.in/samsung-galaxy-s23-fe-5g-128-gb-mint/p/493911245'}
@@ -117,7 +117,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 39999.00,
         'rating_rate': 4.5,
         'rating_count': 4120,
-        'image_url': 'https://m.media-amazon.com/images/I/717Qo4MH97L._SX679_.jpg',
+        'image_url': '/static/images/products/5.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CQYMVLQ4', 'price': 37999.00, 'mrp': 39999.00, 'url': 'https://www.amazon.in/dp/B0CQYMVLQ4'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGWFTF8GH7ZXX6', 'price': 38999.00, 'mrp': 39999.00, 'url': 'https://www.flipkart.com/oneplus-12r-cool-blue-128-gb/p/itmcf8a1e2632b78'},
@@ -138,9 +138,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 106999.00,
         'rating_rate': 4.5,
         'rating_count': 1120,
-        'image_url': 'https://m.media-amazon.com/images/I/716n8eGpv+L._SX679_.jpg',
+        'image_url': '/static/images/products/6.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CHXH971Q', 'price': 98999.00, 'mrp': 106999.00, 'url': 'https://www.amazon.in/dp/B0CHXH971Q'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CGTJ12Z9', 'price': 98999.00, 'mrp': 106999.00, 'url': 'https://www.amazon.in/dp/B0CGTJ12Z9'},
             {'retailer_code': 'flipkart', 'sku': 'itm25979ad46e8c8', 'price': 97999.00, 'mrp': 106999.00, 'url': 'https://www.flipkart.com/google-pixel-8-pro-obsidian-128-gb/p/itm25979ad46e8c8'},
             {'retailer_code': 'croma', 'sku': '301822', 'price': 99990.00, 'mrp': 106999.00, 'url': 'https://www.croma.com/google-pixel-8-pro-5g-128gb-obsidian/p/301822'},
             {'retailer_code': 'reliance_digital', 'sku': '493911899', 'price': 99990.00, 'mrp': 106999.00, 'url': 'https://www.reliancedigital.in/google-pixel-8-pro-5g-128-gb-obsidian/p/493911899'}
@@ -159,9 +159,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 75999.00,
         'rating_rate': 4.4,
         'rating_count': 1650,
-        'image_url': 'https://m.media-amazon.com/images/I/71r5E-L7UML._SX679_.jpg',
+        'image_url': '/static/images/products/7.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CHX7J8GH', 'price': 69999.00, 'mrp': 75999.00, 'url': 'https://www.amazon.in/dp/B0CHX7J8GH'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CGTKM9WC', 'price': 69999.00, 'mrp': 75999.00, 'url': 'https://www.amazon.in/dp/B0CGTKM9WC'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGS9T7MTH8YHH8', 'price': 68999.00, 'mrp': 75999.00, 'url': 'https://www.flipkart.com/google-pixel-8-hazel-128-gb/p/itmd5b9f7a7837de'},
             {'retailer_code': 'croma', 'sku': '301820', 'price': 71990.00, 'mrp': 75999.00, 'url': 'https://www.croma.com/google-pixel-8-5g-128gb-hazel/p/301820'},
             {'retailer_code': 'reliance_digital', 'sku': '493911898', 'price': 69990.00, 'mrp': 75999.00, 'url': 'https://www.reliancedigital.in/google-pixel-8-5g-128-gb-hazel/p/493911898'}
@@ -180,7 +180,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 79999.00,
         'rating_rate': 4.5,
         'rating_count': 890,
-        'image_url': 'https://m.media-amazon.com/images/I/71xU+-T1pUL._SX679_.jpg',
+        'image_url': '/static/images/products/8.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CW3H8YKD', 'price': 69999.00, 'mrp': 79999.00, 'url': 'https://www.amazon.in/dp/B0CW3H8YKD'},
             {'retailer_code': 'flipkart', 'sku': 'MOBGW8TFGH7YZZ89', 'price': 69999.00, 'mrp': 79999.00, 'url': 'https://www.flipkart.com/xiaomi-14-jade-green-512-gb/p/itm5a84bf4cb9a6e'},
@@ -205,7 +205,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 199900.00,
         'rating_rate': 4.9,
         'rating_count': 620,
-        'image_url': 'https://m.media-amazon.com/images/I/61RJnUTPRzL._SX679_.jpg',
+        'image_url': '/static/images/products/9.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CM5SRXP8', 'price': 189990.00, 'mrp': 199900.00, 'url': 'https://www.amazon.in/dp/B0CM5SRXP8'},
             {'retailer_code': 'flipkart', 'sku': 'itm129a0f023058a', 'price': 194900.00, 'mrp': 199900.00, 'url': 'https://www.flipkart.com/apple-macbook-pro-m3-pro-18-gb-512-gb-ssd-macos-sonoma-mrw13hn-a/p/itm129a0f023058a'},
@@ -226,9 +226,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 169990.00,
         'rating_rate': 4.6,
         'rating_count': 310,
-        'image_url': 'https://m.media-amazon.com/images/I/71u-mH0r5ZL._SX679_.jpg',
+        'image_url': '/static/images/products/10.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CS79GH8F', 'price': 159990.00, 'mrp': 169990.00, 'url': 'https://www.amazon.in/dp/B0CS79GH8F'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CYBKYW8T', 'price': 159990.00, 'mrp': 169990.00, 'url': 'https://www.amazon.in/dp/B0CYBKYW8T'},
             {'retailer_code': 'flipkart', 'sku': 'COMGY4TFGH8GFXX8', 'price': 158990.00, 'mrp': 169990.00, 'url': 'https://www.flipkart.com/hp-spectre-x360-intel-core-ultra-7-16-gb-1-tb-ssd-windows-11-home-14-eu0006tu/p/itmd5b9f7a7837dg'},
             {'retailer_code': 'croma', 'sku': '304890', 'price': 161990.00, 'mrp': 169990.00, 'url': 'https://www.croma.com/hp-spectre-x360-core-ultra-7-16gb-1tb-oled-touch/p/304890'},
             {'retailer_code': 'reliance_digital', 'sku': '494353220', 'price': 159990.00, 'mrp': 169990.00, 'url': 'https://www.reliancedigital.in/hp-spectre-x360-core-ultra-7-16-gb-1-tb-oled-touch/p/494353220'}
@@ -247,7 +247,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 61990.00,
         'rating_rate': 4.3,
         'rating_count': 1850,
-        'image_url': 'https://m.media-amazon.com/images/I/61nS2216qDL._SX679_.jpg',
+        'image_url': '/static/images/products/11.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0BH4RQ4WV', 'price': 48990.00, 'mrp': 61990.00, 'url': 'https://www.amazon.in/dp/B0BH4RQ4WV'},
             {'retailer_code': 'flipkart', 'sku': 'COMGWFTFGS6FHH8M', 'price': 49990.00, 'mrp': 61990.00, 'url': 'https://www.flipkart.com/dell-inspiron-3520-intel-core-i5-12th-gen-16-gb-512-gb-ssd-windows-11-home/p/itm2c9c7f965d1d8'},
@@ -268,9 +268,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 122990.00,
         'rating_rate': 4.6,
         'rating_count': 540,
-        'image_url': 'https://m.media-amazon.com/images/I/71u-mH0r5ZL._SX679_.jpg',
+        'image_url': '/static/images/products/12.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CS99Y8GF', 'price': 109990.00, 'mrp': 122990.00, 'url': 'https://www.amazon.in/dp/B0CS99Y8GF'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0DSHTHR67', 'price': 109990.00, 'mrp': 122990.00, 'url': 'https://www.amazon.in/dp/B0DSHTHR67'},
             {'retailer_code': 'flipkart', 'sku': 'COMGYY7KHY6HGZZC', 'price': 108990.00, 'mrp': 122990.00, 'url': 'https://www.flipkart.com/asus-zenbook-14-oled-intel-core-ultra-7-16-gb-1-tb-ssd-windows-11-home-ux3405ma-pz752ws/p/itm5a84bf4cb9a71'},
             {'retailer_code': 'croma', 'sku': '304990', 'price': 111990.00, 'mrp': 122990.00, 'url': 'https://www.croma.com/asus-zenbook-14-oled-core-ultra-7-16gb-1tb/p/304990'},
             {'retailer_code': 'reliance_digital', 'sku': '494353440', 'price': 109990.00, 'mrp': 122990.00, 'url': 'https://www.reliancedigital.in/asus-zenbook-14-oled-core-ultra-7-16-gb-1-tb/p/494353440'}
@@ -289,9 +289,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 92999.00,
         'rating_rate': 4.4,
         'rating_count': 610,
-        'image_url': 'https://m.media-amazon.com/images/I/61nS2216qDL._SX679_.jpg',
+        'image_url': '/static/images/products/13.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CS89Y8GH', 'price': 84990.00, 'mrp': 92999.00, 'url': 'https://www.amazon.in/dp/B0CS89Y8GH'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0DJ2KRMCN', 'price': 84990.00, 'mrp': 92999.00, 'url': 'https://www.amazon.in/dp/B0DJ2KRMCN'},
             {'retailer_code': 'flipkart', 'sku': 'COMGS9T7KTH8YHI0', 'price': 83990.00, 'mrp': 92999.00, 'url': 'https://www.flipkart.com/acer-swift-go-14-oled-intel-core-ultra-5-16-gb-512-gb-ssd-windows-11-home-sfg14-73/p/itm5a84bf4cb9a72'},
             {'retailer_code': 'croma', 'sku': '304670', 'price': 86990.00, 'mrp': 92999.00, 'url': 'https://www.croma.com/acer-swift-go-14-oled-core-ultra-5-16gb-512gb/p/304670'},
             {'retailer_code': 'reliance_digital', 'sku': '494353660', 'price': 84990.00, 'mrp': 92999.00, 'url': 'https://www.reliancedigital.in/acer-swift-go-14-oled-core-ultra-5-16-gb-512-gb/p/494353660'}
@@ -314,7 +314,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 29990.00,
         'rating_rate': 4.7,
         'rating_count': 12450,
-        'image_url': 'https://m.media-amazon.com/images/I/71o8Or1t+XL._SX679_.jpg',
+        'image_url': '/static/images/products/14.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0863TXGM3', 'price': 22990.00, 'mrp': 29990.00, 'url': 'https://www.amazon.in/dp/B0863TXGM3'},
             {'retailer_code': 'flipkart', 'sku': 'ACCFYY7KHY6HGZZA', 'price': 21990.00, 'mrp': 29990.00, 'url': 'https://www.flipkart.com/sony-wh-1000xm4-bluetooth-headset/p/itm878b404d7c04e'},
@@ -335,7 +335,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 35900.00,
         'rating_rate': 4.6,
         'rating_count': 940,
-        'image_url': 'https://m.media-amazon.com/images/I/51n07nI3HFL._SX679_.jpg',
+        'image_url': '/static/images/products/15.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0CCZ26B5V', 'price': 35900.00, 'mrp': 35900.00, 'url': 'https://www.amazon.in/dp/B0CCZ26B5V'},
             {'retailer_code': 'flipkart', 'sku': 'ACCGW4T9Y5HGTYGI', 'price': 34990.00, 'mrp': 35900.00, 'url': 'https://www.flipkart.com/bose-quietcomfort-ultra-bluetooth-headset/p/itm5a84bf4cb9a74'},
@@ -356,9 +356,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 34990.00,
         'rating_rate': 4.5,
         'rating_count': 2140,
-        'image_url': 'https://m.media-amazon.com/images/I/71YvHskcRlL._SX679_.jpg',
+        'image_url': '/static/images/products/16.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0B6GHW157', 'price': 24990.00, 'mrp': 34990.00, 'url': 'https://www.amazon.in/dp/B0B6GHW157'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0B6GHW1SX', 'price': 24990.00, 'mrp': 34990.00, 'url': 'https://www.amazon.in/dp/B0B6GHW1SX'},
             {'retailer_code': 'flipkart', 'sku': 'ACCGW8TFGH7YZZ90', 'price': 24990.00, 'mrp': 34990.00, 'url': 'https://www.flipkart.com/sennheiser-momentum-4-wireless-bluetooth-headset/p/itm5a84bf4cb9a75'},
             {'retailer_code': 'croma', 'sku': '263120', 'price': 25990.00, 'mrp': 34990.00, 'url': 'https://www.croma.com/sennheiser-momentum-4-bluetooth-headphone/p/263120'},
             {'retailer_code': 'reliance_digital', 'sku': '493178440', 'price': 24990.00, 'mrp': 34990.00, 'url': 'https://www.reliancedigital.in/sennheiser-momentum-4-bluetooth-headphone/p/493178440'}
@@ -377,9 +377,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 9990.00,
         'rating_rate': 4.2,
         'rating_count': 8420,
-        'image_url': 'https://m.media-amazon.com/images/I/61kWB+3RULL._SX679_.jpg',
+        'image_url': '/static/images/products/17.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0CP7TH8GF', 'price': 2499.00, 'mrp': 9990.00, 'url': 'https://www.amazon.in/dp/B0CP7TH8GF'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0CF5PNVZH', 'price': 2499.00, 'mrp': 9990.00, 'url': 'https://www.amazon.in/dp/B0CF5PNVZH'},
             {'retailer_code': 'flipkart', 'sku': 'ACCGYY7KHY6HGZZD', 'price': 2299.00, 'mrp': 9990.00, 'url': 'https://www.flipkart.com/boat-nirvana-ion-anc-bluetooth-headset/p/itm5a84bf4cb9a76'},
             {'retailer_code': 'croma', 'sku': '303450', 'price': 2499.00, 'mrp': 9990.00, 'url': 'https://www.croma.com/boat-nirvana-ion-anc-tws-earbuds/p/303450'},
             {'retailer_code': 'reliance_digital', 'sku': '494354110', 'price': 2399.00, 'mrp': 9990.00, 'url': 'https://www.reliancedigital.in/boat-nirvana-ion-anc-tws-earbuds/p/494354110'}
@@ -402,9 +402,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 14500.00,
         'rating_rate': 4.8,
         'rating_count': 3540,
-        'image_url': 'https://m.media-amazon.com/images/I/61N+V3qXGKL._SX679_.jpg',
+        'image_url': '/static/images/products/18.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B0B7NVX679', 'price': 9499.00, 'mrp': 14500.00, 'url': 'https://www.amazon.in/dp/B0B7NVX679'},
+            {'retailer_code': 'amazon_in', 'sku': 'B0B7CQ2CHH', 'price': 9499.00, 'mrp': 14500.00, 'url': 'https://www.amazon.in/dp/B0B7CQ2CHH'},
             {'retailer_code': 'flipkart', 'sku': 'SSDFTY78UJMNBGFE', 'price': 9299.00, 'mrp': 14500.00, 'url': 'https://www.flipkart.com/wd-black-sn850x-1-tb-desktop-internal-solid-state-drive/p/itmd5b9f7a7837dh'},
             {'retailer_code': 'croma', 'sku': '263890', 'price': 9699.00, 'mrp': 14500.00, 'url': 'https://www.croma.com/wd-black-sn850x-1tb-nvme-ssd/p/263890'},
             {'retailer_code': 'reliance_digital', 'sku': '493178990', 'price': 9499.00, 'mrp': 14500.00, 'url': 'https://www.reliancedigital.in/wd-black-sn850x-1-tb-nvme-ssd/p/493178990'}
@@ -423,7 +423,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 14999.00,
         'rating_rate': 4.7,
         'rating_count': 9820,
-        'image_url': 'https://m.media-amazon.com/images/I/61N+V3qXGKL._SX679_.jpg',
+        'image_url': '/static/images/products/19.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0874XN4D8', 'price': 8999.00, 'mrp': 14999.00, 'url': 'https://www.amazon.in/dp/B0874XN4D8'},
             {'retailer_code': 'flipkart', 'sku': 'ACCGWFTFGS6FHH8N', 'price': 8799.00, 'mrp': 14999.00, 'url': 'https://www.flipkart.com/samsung-t7-1-tb-external-solid-state-drive/p/itm5a84bf4cb9a78'},
@@ -444,7 +444,7 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 8500.00,
         'rating_rate': 4.6,
         'rating_count': 6410,
-        'image_url': 'https://m.media-amazon.com/images/I/61N+V3qXGKL._SX679_.jpg',
+        'image_url': '/static/images/products/20.jpg',
         'listings': [
             {'retailer_code': 'amazon_in', 'sku': 'B0B25NXWC7', 'price': 5799.00, 'mrp': 8500.00, 'url': 'https://www.amazon.in/dp/B0B25NXWC7'},
             {'retailer_code': 'flipkart', 'sku': 'SSDFTY78UJMNBGFG', 'price': 5599.00, 'mrp': 8500.00, 'url': 'https://www.flipkart.com/crucial-p3-plus-1-tb-desktop-internal-solid-state-drive/p/itm5a84bf4cb9a79'},
@@ -469,9 +469,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 32000.00,
         'rating_rate': 4.4,
         'rating_count': 1920,
-        'image_url': 'https://m.media-amazon.com/images/I/81flE8uEWWL._SX679_.jpg',
+        'image_url': '/static/images/products/21.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B09YHC89GH', 'price': 21999.00, 'mrp': 32000.00, 'url': 'https://www.amazon.in/dp/B09YHC89GH'},
+            {'retailer_code': 'amazon_in', 'sku': 'B097398XP4', 'price': 21999.00, 'mrp': 32000.00, 'url': 'https://www.amazon.in/dp/B097398XP4'},
             {'retailer_code': 'flipkart', 'sku': 'MONGZFTBHY6GFZZE', 'price': 20999.00, 'mrp': 32000.00, 'url': 'https://www.flipkart.com/samsung-odyssey-g5-27-inch-curved-gaming-monitor/p/itm5a84bf4cb9a80'},
             {'retailer_code': 'croma', 'sku': '258120', 'price': 22490.00, 'mrp': 32000.00, 'url': 'https://www.croma.com/samsung-odyssey-g5-27-inch-curved-monitor/p/258120'},
             {'retailer_code': 'reliance_digital', 'sku': '493179550', 'price': 21990.00, 'mrp': 32000.00, 'url': 'https://www.reliancedigital.in/samsung-odyssey-g5-27-inch-curved-monitor/p/493179550'}
@@ -490,9 +490,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 21999.00,
         'rating_rate': 4.4,
         'rating_count': 3890,
-        'image_url': 'https://m.media-amazon.com/images/I/81flE8uEWWL._SX679_.jpg',
+        'image_url': '/static/images/products/22.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B088FLG421', 'price': 13499.00, 'mrp': 21999.00, 'url': 'https://www.amazon.in/dp/B088FLG421'},
+            {'retailer_code': 'amazon_in', 'sku': 'B07P6S61TS', 'price': 13499.00, 'mrp': 21999.00, 'url': 'https://www.amazon.in/dp/B07P6S61TS'},
             {'retailer_code': 'flipkart', 'sku': 'MONGW4T9Y5HGTYGJ', 'price': 12999.00, 'mrp': 21999.00, 'url': 'https://www.flipkart.com/acer-nitro-27-inch-full-hd-ips-gaming-monitor/p/itm5a84bf4cb9a81'},
             {'retailer_code': 'croma', 'sku': '224560', 'price': 13990.00, 'mrp': 21999.00, 'url': 'https://www.croma.com/acer-nitro-27-inch-gaming-monitor/p/224560'},
             {'retailer_code': 'reliance_digital', 'sku': '491902880', 'price': 13490.00, 'mrp': 21999.00, 'url': 'https://www.reliancedigital.in/acer-nitro-27-inch-gaming-monitor/p/491902880'}
@@ -511,9 +511,9 @@ EXPANDED_PRODUCTS = [
         'mrp_inr': 44990.00,
         'rating_rate': 4.6,
         'rating_count': 1420,
-        'image_url': 'https://m.media-amazon.com/images/I/81flE8uEWWL._SX679_.jpg',
+        'image_url': '/static/images/products/23.jpg',
         'listings': [
-            {'retailer_code': 'amazon_in', 'sku': 'B09DTG99GH', 'price': 34990.00, 'mrp': 44990.00, 'url': 'https://www.amazon.in/dp/B09DTG99GH'},
+            {'retailer_code': 'amazon_in', 'sku': 'B09DTDRJWP', 'price': 34990.00, 'mrp': 44990.00, 'url': 'https://www.amazon.in/dp/B09DTDRJWP'},
             {'retailer_code': 'flipkart', 'sku': 'MONGYY7KHY6HGZZE', 'price': 33990.00, 'mrp': 44990.00, 'url': 'https://www.flipkart.com/dell-s2722qc-27-inch-4k-uhd-usb-c-monitor/p/itm5a84bf4cb9a82'},
             {'retailer_code': 'croma', 'sku': '246120', 'price': 35990.00, 'mrp': 44990.00, 'url': 'https://www.croma.com/dell-s2722qc-27-inch-4k-monitor/p/246120'},
             {'retailer_code': 'reliance_digital', 'sku': '492451440', 'price': 34990.00, 'mrp': 44990.00, 'url': 'https://www.reliancedigital.in/dell-s2722qc-27-inch-4k-monitor/p/492451440'}

@@ -24,19 +24,32 @@ CONFIRMED_AMAZON_IN_ASINS = {
     'B0CHX64TNV',  # Apple iPhone 15 Pro Max (256 GB) - Blue Titanium
     'B0CS69QQTG',  # Samsung Galaxy S24 5G AI Smartphone
     'B0CS5Z3T4M',  # Samsung Galaxy S24 Ultra 5G AI Smartphone
+    'B0CJXPYJC3',  # Samsung Galaxy S23 FE 5G
     'B0CQPM5WMB',  # OnePlus 12 Smartphone
     'B0CQYMVLQ4',  # OnePlus 12R Smartphone
+    'B0CGTJ12Z9',  # Google Pixel 8 Pro 5G
+    'B0CGTKM9WC',  # Google Pixel 8 5G
     'B0CW3H8YKD',  # Xiaomi 14 5G
     'B0CM5SRXP8',  # Apple MacBook Pro 14 M3 Pro
     'B0CX22C2CT',  # Apple MacBook Air 13 M3
+    'B0CYBKYW8T',  # HP Spectre x360 14
+    'B0BH4RQ4WV',  # Dell Inspiron 15 3520
+    'B0DSHTHR67',  # Asus ZenBook 14 OLED
+    'B0DJ2KRMCN',  # Acer Swift Go 14 OLED
+    'B0863TXGM3',  # Sony WH-1000XM4 Wireless Headphones
     'B09XS7JWHH',  # Sony WH-1000XM5 Wireless Headphones
+    'B0CCZ26B5V',  # Bose QuietComfort Ultra
     'B098FKXT8L',  # Bose QuietComfort 45
+    'B0B6GHW1SX',  # Sennheiser Momentum 4
+    'B0CF5PNVZH',  # boAt Nirvana Ion ANC
+    'B0B7CQ2CHH',  # WD Black SN850X 1TB
     'B06VVS7S94',  # WD 2TB Elements Portable External Hard Drive
     'B0BDHX8Z63',  # Apple iPhone 14
     'B0874XN4D8',  # Samsung T7 SSD
     'B0B25NXWC7',  # Crucial P3 Plus
-    'B0CCZ26B5V',  # Bose QC Ultra
-    'B0BH4RQ4WV',  # Dell Inspiron 15 3520
+    'B097398XP4',  # Samsung Odyssey G5
+    'B07P6S61TS',  # Acer Nitro VG270
+    'B09DTDRJWP',  # Dell S2722QC 4K
 }
 
 # Known non-existent / broken ASINs that trigger Amazon Error 22 or Page Not Found
@@ -56,8 +69,7 @@ KNOWN_ERROR_22_ASINS = {
     'B0CHVY8GH9',  # Synthetic Lenovo ThinkPad
     'B0CS99Y8GF',  # Synthetic HP Spectre
     'B0CS89Y8GH',  # Synthetic Acer Predator
-    'B0863TXGM3',  # Synthetic AirPods Max
-    'B0B6GHW157',  # Synthetic Sennheiser
+    'B0B6GHW157',  # Synthetic Sennheiser typo
     'B0CP7TH8GF',  # Synthetic JBL
     'B0B7NVX679',  # Synthetic Kingston
     'B09YHC89GH',  # Synthetic LG UltraGear
@@ -486,3 +498,37 @@ class ProductLinkValidator:
         """Convenience method: returns True only if URL is verified exact and safe to open."""
         res = cls.validate_link(url, retailer_code)
         return bool(res.get('is_safe_to_visit', False))
+
+    @classmethod
+    def get_resilient_store_url(cls, retailer_code: Optional[str], product_title: Optional[str],
+                                raw_url: Optional[str] = None, variant_details: Optional[str] = None) -> str:
+        """
+        Returns a guaranteed working outbound store URL.
+        1. If raw_url is a verified authentic direct PDP link and safe to visit, returns clean_url.
+        2. If raw_url is missing, unverified, or points to a known dead SKU (e.g. Reliance 493912440),
+           returns the official retailer product search query.
+        Guarantees users never see 404 or dead pages.
+        """
+        import urllib.parse
+
+        code = (retailer_code or 'amazon_in').strip().lower()
+        if raw_url:
+            val = cls.validate_link(raw_url, code, product_title, variant_details)
+            if val.get('is_safe_to_visit') and val.get('clean_url'):
+                return val['clean_url']
+
+        # Clean title to extract key product terms for search
+        clean_title = re.sub(r'[\(\),/-]', ' ', product_title or '').strip()
+        words = [w for w in clean_title.split() if w.lower() not in ('with', 'for', 'and', 'chip', 'inch', 'display')][:6]
+        search_str = ' '.join(words) if words else (product_title or 'electronics')
+        q = urllib.parse.quote_plus(search_str)
+
+        if code == 'amazon_in':
+            return f"https://www.amazon.in/s?k={q}"
+        elif code == 'flipkart':
+            return f"https://www.flipkart.com/search?q={q}"
+        elif code == 'croma':
+            return f"https://www.croma.com/searchB?q={q}%3Arelevance&text={q}"
+        elif code == 'reliance_digital':
+            return f"https://www.reliancedigital.in/search?q={q}"
+        return f"https://www.google.com/search?q={q}"

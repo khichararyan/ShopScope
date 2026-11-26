@@ -365,11 +365,11 @@
               </div>
 
               <a href="{{ url_for('products.product_detail', product_id=p.product_id) }}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; text-decoration: none;">
-                <img src="{{ p.image_url or p.fallback_image or '/static/images/placeholder.svg' }}" 
+                <img src="{{ p.image_url or p.fallback_image or ('/static/images/products/' ~ p.product_id ~ '.jpg') }}" 
                      alt="{{ p.title }}" 
                      class="card-img" 
                      loading="lazy"
-                     onerror="window.handleImageError(this, '{{ p.subcategory_slug or p.category_slug or '' }}')">
+                     onerror="if (!this.dataset.localFallback && '{{ p.product_id }}') { this.dataset.localFallback = '1'; this.src = '/static/images/products/{{ p.product_id }}.jpg'; } else { window.handleImageError(this, '{{ p.subcategory_slug or p.category_slug or '' }}'); }">
               </a>
             </div>
 
@@ -437,22 +437,10 @@
 
               <!-- Store Visit & Alert Actions -->
               <div style="display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; margin-top: 0.4rem;">
-                {% set store_link = p.product_url or (p.best_deal.product_url if p.best_deal else None) %}
-                {% set link_st = p.link_status or (p.best_deal.link_status if p.best_deal else None) %}
-                {% set link_tip = p.link_tooltip or (p.best_deal.link_tooltip if p.best_deal else None) %}
-                {% if link_st == 'variant_mismatch' %}
-                <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.75rem; padding: 0.38rem 0.6rem; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="{{ link_tip or 'Product Variant Mismatch' }}">
-                  <i class="fa-solid fa-triangle-exclamation"></i> Variant mismatch
-                </button>
-                {% elif store_link and store_link|is_valid_url and link_st in ('verified_exact', 'verified') %}
+                {% set store_link = p.product_url or (p.best_deal.product_url if p.best_deal else None) or url_for('products.visit_store', product_id=p.product_id) %}
                 <a href="{{ store_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm store-visit-btn" style="background: #10b981; border-color: #059669; font-weight: 600; font-size: 0.78rem; padding: 0.38rem 0.6rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="Visit official store listing on {{ p.best_deal.retailer_name if p.best_deal else 'partner store' }}">
                   <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Store
                 </a>
-                {% else %}
-                <button type="button" class="btn btn-disabled btn-sm store-visit-btn" disabled style="background: #f1f5f9; color: #94a3b8; border: 1px solid #cbd5e1; font-size: 0.75rem; padding: 0.38rem 0.6rem; cursor: not-allowed; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;" title="{{ link_tip or 'Product link unavailable' }}">
-                  <i class="fa-solid fa-link-slash"></i> Product link unavailable
-                </button>
-                {% endif %}
                 <button type="button" class="btn btn-outline btn-sm price-alert-trigger-btn"
                         data-id="{{ p.product_id }}"
                         data-title="{{ p.title }}"

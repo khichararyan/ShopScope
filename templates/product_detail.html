@@ -22,10 +22,10 @@
   <div class="detail-grid">
     <!-- Left: Product Image -->
     <div class="detail-img-wrap">
-      <img src="{{ product.image_url or product.fallback_image or '/static/images/placeholder.svg' }}" 
+      <img src="{{ product.image_url or product.fallback_image or ('/static/images/products/' ~ product.product_id ~ '.jpg') }}" 
            alt="{{ product.title }}" 
            class="detail-img"
-           onerror="window.handleImageError(this, '{{ product.subcategory_slug or product.category_slug or '' }}')">
+           onerror="if (!this.dataset.localFallback && '{{ product.product_id }}') { this.dataset.localFallback = '1'; this.src = '/static/images/products/{{ product.product_id }}.jpg'; } else { window.handleImageError(this, '{{ product.subcategory_slug or product.category_slug or '' }}'); }">
     </div>
 
     <!-- Right: Product Information -->
@@ -502,11 +502,11 @@
       {% for rp in related_products %}
       <div class="product-card">
         <div class="card-img-wrap" style="height: 180px;">
-          <img src="{{ rp.image_url or rp.fallback_image or '/static/images/placeholder.svg' }}" 
+          <img src="{{ rp.image_url or rp.fallback_image or ('/static/images/products/' ~ rp.product_id ~ '.jpg') }}" 
                alt="{{ rp.title }}" 
                class="card-img" 
                loading="lazy"
-               onerror="window.handleImageError(this, '{{ rp.subcategory_slug or rp.category_slug or '' }}')">
+               onerror="if (!this.dataset.localFallback && '{{ rp.product_id }}') { this.dataset.localFallback = '1'; this.src = '/static/images/products/{{ rp.product_id }}.jpg'; } else { window.handleImageError(this, '{{ rp.subcategory_slug or rp.category_slug or '' }}'); }">
         </div>
         <div class="card-body">
           <h3 class="card-title" style="font-size: 0.9rem;" title="{{ rp.title }}">{{ rp.title }}</h3>
