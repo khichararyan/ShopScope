@@ -12,15 +12,61 @@ document.addEventListener('DOMContentLoaded', () => {
   initStudio();
 
   async function initStudio() {
-    await checkAndRestoreDataset();
-    loadKPIs();
-    loadInsights();
-    fetchDatasetSchema();
+    setupRestoreHandlers();
+    mountInstantChart();
+    loadDatasetSchema();
     setupTabSwitching();
     setupChartControls();
     setupStatsControls();
+    loadKPIs();
+    loadInsights();
     loadCorrelationMatrix();
-    setupRestoreHandlers();
+    checkAndRestoreDataset();
+  }
+
+  /**
+   * Mounts the pre-rendered initial chart from the DOM immediately
+   */
+  function mountInstantChart() {
+    const canvas = document.getElementById('analyticsChartCanvas');
+    if (!canvas) return false;
+
+    const initialEl = document.getElementById('shopscopeInitialChart');
+    if (initialEl) {
+      try {
+        const initialConfig = JSON.parse(initialEl.textContent);
+        if (initialConfig && initialConfig.data && initialConfig.data.datasets && initialConfig.data.datasets.length > 0) {
+          renderChart(canvas, initialConfig);
+          return true;
+        }
+      } catch (e) {
+        console.warn('Could not parse embedded initial chart:', e);
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Loads dataset schema from embedded DOM JSON or falls back to fetch
+   */
+  function loadDatasetSchema() {
+    const profileEl = document.getElementById('shopscopeDatasetProfile');
+    if (profileEl) {
+      try {
+        const prof = JSON.parse(profileEl.textContent);
+        if (prof && (prof.numerical_columns || prof.columns)) {
+          datasetSchema = prof;
+          populateColumnSelectors(prof);
+          if (!activeChartInstance) {
+            renderDefaultChart(prof);
+          }
+          return;
+        }
+      } catch (e) {
+        console.warn('Could not parse embedded dataset profile:', e);
+      }
+    }
+    fetchDatasetSchema();
   }
 
   /**
@@ -54,6 +100,23 @@ document.addEventListener('DOMContentLoaded', () => {
     return false;
   }
 
+  async function restoreSessionOnServer() {
+    const rawContent = sessionStorage.getItem('shopscope_active_csv_content');
+    const origName = sessionStorage.getItem('shopscope_active_csv_name') || 'dataset.csv';
+    if (!rawContent) return false;
+    try {
+      const res = await fetch('/csv-analytics/api/restore-csv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csv_content: rawContent, original_name: origName })
+      });
+      const data = await res.json();
+      return !!data.success;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function setupRestoreHandlers() {
     const btnManualRestore = document.getElementById('btnManualRestore');
     if (btnManualRestore) {
@@ -77,7 +140,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     fetch('/csv-analytics/api/kpis')
       .then(res => res.json())
-      .then(data => {
+      .then(async data => {
+        if (!data.success && sessionStorage.getItem('shopscope_active_csv_content')) {
+          await restoreSessionOnServer();
+          const retryRes = await fetch('/csv-analytics/api/kpis');
+          data = await retryRes.json();
+        }
         if (data.success && data.kpis) {
           kpiContainer.innerHTML = data.kpis.map(kpi => `
             <div class="card" style="padding: 1.25rem; display: flex; align-items: flex-start; gap: 1rem; box-shadow: var(--shadow-sm);">
@@ -111,7 +179,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     fetch('/csv-analytics/api/insights')
       .then(res => res.json())
-      .then(data => {
+      .then(async data => {
+        if (!data.success && sessionStorage.getItem('shopscope_active_csv_content')) {
+          await restoreSessionOnServer();
+          const retryRes = await fetch('/csv-analytics/api/insights');
+          data = await retryRes.json();
+        }
         if (data.success && data.insights) {
           insightsContainer.innerHTML = data.insights.map(item => {
             let badgeClass = 'badge-primary';
@@ -146,21 +219,25 @@ document.addEventListener('DOMContentLoaded', () => {
   function fetchDatasetSchema() {
     fetch('/csv-analytics/session-dataset')
       .then(res => res.json())
-      .then(data => {
+      .then(async data => {
+        if (!data.success && sessionStorage.getItem('shopscope_active_csv_content')) {
+          await restoreSessionOnServer();
+          const retryRes = await fetch('/csv-analytics/session-dataset');
+          data = await retryRes.json();
+        }
         if (data.success && data.profile) {
           datasetSchema = data.profile;
           populateColumnSelectors(data.profile);
-          // Initial chart render with smart defaults
-          renderDefaultChart(data.profile);
-          // Load default statistical summary
-          loadDefaultStatistics(data.profile);
+          if (!activeChartInstance) {
+            renderDefaultChart(data.profile);
+          }
         }
       })
       .catch(err => console.error('Failed fetching dataset schema:', err));
   }
 
   /**
-   * Populates all column dropdowns
+   * Populates all column dropdowns with robust fallbacks
    */
   function populateColumnSelectors(profile) {
     const chartGroupBy = document.getElementById('chartGroupBy');
@@ -170,37 +247,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const aggGroupSelect = document.getElementById('aggGroupSelect');
     const aggValueSelect = document.getElementById('aggValueSelect');
 
-    const catCols = [...profile.categorical_columns, ...profile.datetime_columns];
-    const numCols = profile.numerical_columns;
+    const allCols = (profile.columns || []).map(c => typeof c === 'string' ? c : c.name);
+    const catCols = [...(profile.categorical_columns || []), ...(profile.datetime_columns || [])];
+    const finalCatCols = catCols.length > 0 ? catCols : allCols;
+
+    const numCols = (profile.numerical_columns || []);
+    const finalNumCols = numCols.length > 0 ? numCols : allCols;
 
     // Chart Group By
-    if (chartGroupBy) {
-      chartGroupBy.innerHTML = catCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    if (chartGroupBy && chartGroupBy.options.length === 0) {
+      chartGroupBy.innerHTML = finalCatCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     }
 
     // Chart Metric
-    if (chartMetric) {
-      chartMetric.innerHTML = numCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    if (chartMetric && chartMetric.options.length === 0) {
+      chartMetric.innerHTML = finalNumCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     }
 
     // Secondary Metric (Scatter)
-    if (chartSecondary) {
-      chartSecondary.innerHTML = numCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-      if (numCols.length > 1) chartSecondary.selectedIndex = 1;
+    if (chartSecondary && chartSecondary.options.length === 0) {
+      chartSecondary.innerHTML = finalNumCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (finalNumCols.length > 1) chartSecondary.selectedIndex = 1;
     }
 
     // Stats Column Select
-    if (statColumnSelect) {
+    if (statColumnSelect && statColumnSelect.options.length <= 1) {
       statColumnSelect.innerHTML = `<option value="">-- All Numerical Columns --</option>` +
-        numCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        finalNumCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     }
 
     // Aggregator Selectors
-    if (aggGroupSelect) {
-      aggGroupSelect.innerHTML = catCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    if (aggGroupSelect && aggGroupSelect.options.length === 0) {
+      aggGroupSelect.innerHTML = finalCatCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     }
-    if (aggValueSelect) {
-      aggValueSelect.innerHTML = numCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    if (aggValueSelect && aggValueSelect.options.length === 0) {
+      aggValueSelect.innerHTML = finalNumCols.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     }
   }
 
@@ -208,8 +289,11 @@ document.addEventListener('DOMContentLoaded', () => {
    * Renders default smart chart
    */
   function renderDefaultChart(profile) {
-    const groupCol = profile.categorical_columns[0] || profile.datetime_columns[0];
-    const metricCol = profile.numerical_columns[0];
+    if (activeChartInstance) return;
+    const chartGroupBy = document.getElementById('chartGroupBy');
+    const chartMetric = document.getElementById('chartMetric');
+    const groupCol = (chartGroupBy && chartGroupBy.value) || (profile.categorical_columns && profile.categorical_columns[0]) || (profile.columns && profile.columns[0]);
+    const metricCol = (chartMetric && chartMetric.value) || (profile.numerical_columns && profile.numerical_columns[0]) || (profile.columns && profile.columns[1]);
     if (groupCol && metricCol) {
       requestChartData('bar', groupCol, metricCol, 'sum');
     }
@@ -277,7 +361,9 @@ document.addEventListener('DOMContentLoaded', () => {
         group_by: groupBy,
         metric: metric,
         agg_func: aggFunc,
-        secondary_metric: secondaryMetric
+        secondary_metric: secondaryMetric,
+        csv_content: sessionStorage.getItem('shopscope_active_csv_content') || '',
+        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
       })
     })
       .then(res => res.json())
@@ -285,7 +371,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (resData.success && resData.chart) {
           renderChart(canvas, resData.chart);
         } else {
-          alert('Failed to generate chart: ' + (resData.error || 'Unknown error'));
+          console.warn('Failed to generate chart:', resData.error);
         }
       })
       .catch(err => {
@@ -366,7 +452,11 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/csv-analytics/api/stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ column: specificCol })
+      body: JSON.stringify({
+        column: specificCol,
+        csv_content: sessionStorage.getItem('shopscope_active_csv_content') || '',
+        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
+      })
     })
       .then(res => res.json())
       .then(data => {

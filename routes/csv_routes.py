@@ -132,6 +132,53 @@ def get_active_dataframe():
         print(f"[WARN] Failed loading dataframe from {file_path}: {e}")
         return None, active_dataset
 
+def ensure_active_dataframe(payload=None):
+    """
+    Returns (df, active_dataset). If df is not currently available on disk
+    (e.g. cold serverless instance), automatically restores from payload['csv_content']
+    or session cache if provided.
+    """
+    df, active_dataset = get_active_dataframe()
+    if df is not None:
+        return df, active_dataset
+
+    if payload and isinstance(payload, dict) and payload.get('csv_content'):
+        csv_text = str(payload.get('csv_content', '')).strip()
+        orig_name = payload.get('original_name') or (active_dataset.get('original_name') if active_dataset else 'dataset.csv')
+        if csv_text:
+            try:
+                file_id = (active_dataset.get('file_id') if active_dataset else None) or uuid.uuid4().hex[:12]
+                clean_name = secure_filename(orig_name) or 'dataset.csv'
+                stored_filename = f"{file_id}_{clean_name}"
+                uploads_dir = get_uploads_folder()
+                file_path = os.path.join(uploads_dir, stored_filename)
+                with open(file_path, 'w', encoding='utf-8') as f:
+                    f.write(csv_text)
+                _UPLOADED_CSV_CACHE[file_id] = {
+                    'filename': clean_name,
+                    'content': csv_text,
+                    'file_path': file_path
+                }
+                profile = CSVDetector.profile_dataset(file_path)
+                active_dataset = {
+                    'file_id': file_id,
+                    'stored_filename': stored_filename,
+                    'original_name': clean_name,
+                    'file_path': file_path,
+                    'domain': profile['domain']['domain'],
+                    'is_sample': False,
+                    'rows': profile.get('total_rows', 0),
+                    'columns': profile.get('total_columns', 0),
+                    'health_score': profile.get('health_score', 100.0)
+                }
+                session['active_csv'] = active_dataset
+                df, _, _ = CSVDetector.load_dataframe(file_path)
+                return df, active_dataset
+            except Exception as e:
+                print(f"[WARN] Failed self-healing dataset from payload: {e}")
+
+    return None, active_dataset
+
 def log_analysis_history(profile, insights=None, stats=None):
     """Safely records dataset analysis run into MySQL analysis_history table."""
     try:
@@ -377,7 +424,7 @@ def download_sample(filename):
 @csv_bp.route('/session-dataset')
 def get_session_dataset():
     """Returns current active dataset schema profile from session."""
-    df, active_dataset = get_active_dataframe()
+    df, active_dataset = ensure_active_dataframe()
     if df is None or not active_dataset:
         return jsonify({'success': False, 'error': 'No active dataset in session'}), 404
 
@@ -386,13 +433,22 @@ def get_session_dataset():
         if file_path and os.path.exists(file_path):
             profile = CSVDetector.profile_dataset(file_path)
         else:
+            num_cols = []
+            for c in df.columns:
+                try:
+                    s = CSVAnalyzer.get_numerical_statistics(df, c)
+                    if s and s.get('count', 0) > 0:
+                        num_cols.append(c)
+                except Exception:
+                    continue
+            cat_cols = [c for c in df.columns if c not in num_cols]
             profile = {
                 'domain': {'domain': active_dataset.get('domain', 'General Dataset'), 'icon': 'fa-solid fa-table'},
                 'total_rows': len(df),
                 'total_columns': len(df.columns),
                 'health_score': 100.0,
-                'numerical_columns': [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])],
-                'categorical_columns': [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])],
+                'numerical_columns': num_cols,
+                'categorical_columns': cat_cols,
                 'datetime_columns': []
             }
         return jsonify({'success': True, 'profile': profile, 'dataset_info': active_dataset})
@@ -472,9 +528,62 @@ def analyze_page():
         try:
             cs = CSVAnalyzer.get_categorical_summary(df, c, top_n=5)
             if cs:
+                total_cnt = cs.get('total_count', len(df))
+                mf_cnt = cs.get('most_frequent_count', 0)
+                cs['mode'] = cs.get('most_frequent', 'N/A')
+                cs['mode_count'] = mf_cnt
+                cs['mode_percentage'] = round((mf_cnt / total_cnt * 100), 1) if total_cnt > 0 else 0
+                for cat_item in cs.get('top_categories', []):
+                    cat_item['value'] = cat_item.get('category', '')
                 cat_summary.append(cs)
         except Exception:
             continue
+
+    # Pre-calculate initial chart for immediate rendering without client delay
+    initial_chart = None
+    try:
+        brand_colors = [
+            'rgba(79, 70, 229, 0.85)', 'rgba(14, 165, 233, 0.85)',
+            'rgba(16, 185, 129, 0.85)', 'rgba(245, 158, 11, 0.85)',
+            'rgba(139, 92, 246, 0.85)', 'rgba(239, 68, 68, 0.85)'
+        ]
+        cat_choices = profile.get('categorical_columns', []) + profile.get('datetime_columns', [])
+        group_col = cat_choices[0] if cat_choices else df.columns[0]
+        
+        num_choices = profile.get('numerical_columns', [])
+        if num_choices:
+            metric_col = num_choices[0]
+            agg_func = 'sum'
+        else:
+            metric_col = df.columns[1] if len(df.columns) > 1 else df.columns[0]
+            agg_func = 'count'
+            
+        agg = CSVAnalyzer.calculate_group_aggregation(df, group_col, metric_col, agg_func)
+        top_results = agg['results'][:12]
+        labels = [item['category'] for item in top_results]
+        values = [item['value'] for item in top_results]
+        
+        initial_chart = {
+            'type': 'bar',
+            'data': {
+                'labels': labels,
+                'datasets': [{
+                    'label': f'{agg_func.upper()} of {metric_col}',
+                    'data': values,
+                    'backgroundColor': brand_colors[0],
+                    'borderColor': brand_colors[0].replace('0.85', '1.0'),
+                    'borderWidth': 1
+                }]
+            },
+            'options': {
+                'scales': {
+                    'x': {'title': {'display': True, 'text': group_col}},
+                    'y': {'title': {'display': True, 'text': f'{agg_func.upper()} of {metric_col}'}}
+                }
+            }
+        }
+    except Exception as e:
+        print(f"[WARN] Failed generating initial_chart: {e}")
 
     return render_template(
         'csv/analyze.html',
@@ -482,6 +591,7 @@ def analyze_page():
         profile=profile,
         stats_summary=stats_summary,
         cat_summary=cat_summary,
+        initial_chart=initial_chart,
         needs_restore=False
     )
 
@@ -529,7 +639,7 @@ def history_page():
 @csv_bp.route('/api/kpis')
 def api_kpis():
     """Returns domain-specific KPIs for active dataset with robust fallback."""
-    df, active_dataset = get_active_dataframe()
+    df, active_dataset = ensure_active_dataframe()
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
@@ -557,7 +667,7 @@ def api_kpis():
 @csv_bp.route('/api/insights')
 def api_insights():
     """Returns automated business insights and anomalies for active dataset with robust fallback."""
-    df, active_dataset = get_active_dataframe()
+    df, active_dataset = ensure_active_dataframe()
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
@@ -588,11 +698,11 @@ def api_insights():
 @csv_bp.route('/api/stats', methods=['POST'])
 def api_stats():
     """Computes descriptive statistics and IQR outliers for requested column."""
-    df, _ = get_active_dataframe()
+    data = request.get_json(silent=True) or {}
+    df, _ = ensure_active_dataframe(data)
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
-    data = request.get_json(silent=True) or {}
     column = data.get('column')
 
     if column:
@@ -615,11 +725,11 @@ def api_stats():
 @csv_bp.route('/api/groupby', methods=['POST'])
 def api_groupby():
     """Computes group-by aggregations for categorical vs numerical attribute."""
-    df, _ = get_active_dataframe()
+    data = request.get_json(silent=True) or {}
+    df, _ = ensure_active_dataframe(data)
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
-    data = request.get_json(silent=True) or {}
     group_col = data.get('group_by')
     val_col = data.get('value')
     agg_func = data.get('agg_func', 'sum')
@@ -636,7 +746,7 @@ def api_groupby():
 @csv_bp.route('/api/correlations')
 def api_correlations():
     """Computes Pearson correlation matrix."""
-    df, _ = get_active_dataframe()
+    df, _ = ensure_active_dataframe()
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
@@ -648,11 +758,10 @@ def api_chart_data():
     """
     Returns ready-to-render Chart.js datasets for Bar, Line, Doughnut, and Scatter charts.
     """
-    df, _ = get_active_dataframe()
+    data = request.get_json(silent=True) or {}
+    df, _ = ensure_active_dataframe(data)
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
-
-    data = request.get_json(silent=True) or {}
     chart_type = data.get('chart_type', 'bar').lower()
     group_col = data.get('group_by')
     metric_col = data.get('metric')

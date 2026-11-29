@@ -141,25 +141,38 @@ class CSVAnalyzer:
             raise ValueError("Grouping or value column not present in dataset.")
 
         valid_df = df.copy()
-        valid_df[value_col] = pd.to_numeric(valid_df[value_col], errors='coerce')
-        valid_df = valid_df.dropna(subset=[value_col])
-
-        agg_func = agg_func.lower()
+        agg_func = (agg_func or 'sum').lower()
         if agg_func not in ['sum', 'mean', 'count', 'min', 'max', 'std']:
             agg_func = 'sum'
 
-        if agg_func == 'sum':
-            grouped = valid_df.groupby(group_by_col)[value_col].sum()
-        elif agg_func == 'mean':
-            grouped = valid_df.groupby(group_by_col)[value_col].mean()
-        elif agg_func == 'count':
+        if agg_func == 'count':
+            # Count observations without requiring numeric conversion
             grouped = valid_df.groupby(group_by_col)[value_col].count()
-        elif agg_func == 'min':
-            grouped = valid_df.groupby(group_by_col)[value_col].min()
-        elif agg_func == 'max':
-            grouped = valid_df.groupby(group_by_col)[value_col].max()
-        elif agg_func == 'std':
-            grouped = valid_df.groupby(group_by_col)[value_col].std().fillna(0)
+        else:
+            raw_s = valid_df[value_col]
+            if pd.api.types.is_numeric_dtype(raw_s):
+                valid_df[value_col] = pd.to_numeric(raw_s, errors='coerce')
+            else:
+                cleaned = raw_s.astype(str).str.strip().str.replace(r'[$€£¥₹,% ]', '', regex=True)
+                cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
+                cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
+                valid_df[value_col] = pd.to_numeric(cleaned, errors='coerce')
+
+            valid_df = valid_df.dropna(subset=[value_col])
+            if valid_df.empty or len(valid_df) == 0:
+                # Fallback to count if no numeric values could be parsed
+                agg_func = 'count'
+                grouped = df.groupby(group_by_col)[value_col].count()
+            elif agg_func == 'sum':
+                grouped = valid_df.groupby(group_by_col)[value_col].sum()
+            elif agg_func == 'mean':
+                grouped = valid_df.groupby(group_by_col)[value_col].mean()
+            elif agg_func == 'min':
+                grouped = valid_df.groupby(group_by_col)[value_col].min()
+            elif agg_func == 'max':
+                grouped = valid_df.groupby(group_by_col)[value_col].max()
+            elif agg_func == 'std':
+                grouped = valid_df.groupby(group_by_col)[value_col].std().fillna(0)
 
         # Sort descending
         grouped = grouped.sort_values(ascending=False)

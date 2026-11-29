@@ -165,17 +165,21 @@
         {% for cs in cat_summary %}
         <div style="background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 1rem;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem;">
-            <strong style="color: var(--text-main); font-size: 0.9rem;">{{ cs.column }}</strong>
+            <strong style="color: var(--text-main); font-size: 0.9rem;">
+              <i class="fa-solid fa-font" style="color: var(--primary); font-size: 0.75rem; margin-right: 0.35rem;"></i>
+              {{ cs.column }}
+            </strong>
             <span class="badge col-badge-cat" style="font-size: 0.75rem;">{{ cs.unique_count }} Distinct</span>
           </div>
-          <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">
-            Mode: <strong style="color: var(--text-main);">{{ cs.mode }}</strong> ({{ cs.mode_count }} occurrences, {{ cs.mode_percentage }}%)
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+            Mode: <strong style="color: var(--text-main);">{{ cs.mode or cs.most_frequent or 'N/A' }}</strong> 
+            ({{ cs.mode_count or cs.most_frequent_count }} occurrences, {{ cs.mode_percentage }}%)
           </div>
           {% if cs.top_categories %}
           <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
-            {% for cat in cs.top_categories[:4] %}
+            {% for cat in cs.top_categories[:5] %}
             <span style="font-size: 0.72rem; background: var(--bg-card); border: 1px solid var(--border); padding: 0.15rem 0.45rem; border-radius: 4px; color: var(--text-muted);">
-              {{ cat.value }}: {{ cat.count }} ({{ cat.percentage }}%)
+              <strong style="color: var(--text-main);">{{ cat.category or cat.value }}</strong>: {{ "{:,}".format(cat.count) }} ({{ cat.percentage }}%)
             </span>
             {% endfor %}
           </div>
@@ -186,6 +190,18 @@
     </div>
     {% endif %}
   </div>
+
+  {% set cat_candidates = (profile.categorical_columns or []) + (profile.datetime_columns or []) %}
+  {% set all_candidate_cols = [] %}
+  {% for c in (profile.columns or []) %}
+    {% if c.name is defined %}
+      {% set _ = all_candidate_cols.append(c.name) %}
+    {% else %}
+      {% set _ = all_candidate_cols.append(c) %}
+    {% endif %}
+  {% endfor %}
+  {% set final_cat_options = cat_candidates if cat_candidates|length > 0 else all_candidate_cols %}
+  {% set final_num_options = profile.numerical_columns if (profile.numerical_columns and profile.numerical_columns|length > 0) else all_candidate_cols %}
 
   <!-- Analysis Studio Navigation Tabs -->
   <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border); margin-bottom: 2rem; overflow-x: auto; padding-bottom: 0.25rem;">
@@ -225,14 +241,22 @@
             <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
               Category / X-Axis
             </label>
-            <select id="chartGroupBy" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+            <select id="chartGroupBy" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              {% for col in final_cat_options %}
+              <option value="{{ col }}">{{ col }}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
               Metric / Y-Axis
             </label>
-            <select id="chartMetric" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+            <select id="chartMetric" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              {% for col in final_num_options %}
+              <option value="{{ col }}">{{ col }}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div>
@@ -252,7 +276,11 @@
             <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
               Secondary Metric (Y2)
             </label>
-            <select id="chartSecondary" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+            <select id="chartSecondary" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              {% for col in final_num_options %}
+              <option value="{{ col }}" {% if loop.index == 2 %}selected{% endif %}>{{ col }}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div style="display: flex; gap: 0.5rem;">
@@ -285,7 +313,12 @@
         </p>
       </div>
       <div style="min-width: 250px;">
-        <select id="statColumnSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+        <select id="statColumnSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+          <option value="">-- All Numerical Columns --</option>
+          {% for col in final_num_options %}
+          <option value="{{ col }}">{{ col }}</option>
+          {% endfor %}
+        </select>
       </div>
     </div>
 
@@ -323,14 +356,22 @@
             <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
               Group By Attribute
             </label>
-            <select id="aggGroupSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+            <select id="aggGroupSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              {% for col in final_cat_options %}
+              <option value="{{ col }}">{{ col }}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div>
             <label style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: block; margin-bottom: 0.35rem;">
               Value Metric
             </label>
-            <select id="aggValueSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"></select>
+            <select id="aggValueSelect" class="form-control" style="width: 100%; padding: 0.55rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+              {% for col in final_num_options %}
+              <option value="{{ col }}">{{ col }}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div>
@@ -379,6 +420,13 @@
 
 <!-- Chart.js Library -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- Embedded Dataset Profile & Initial Chart for Zero-Latency Rendering -->
+<script id="shopscopeDatasetProfile" type="application/json">
+  {{ profile | tojson }}
+</script>
+<script id="shopscopeInitialChart" type="application/json">
+  {{ initial_chart | tojson if initial_chart else '{}' }}
+</script>
 <script>
   window.ShopScopeNeedsRestore = {{ 'true' if needs_restore else 'false' }};
 </script>
@@ -405,7 +453,13 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/csv-analytics/api/groupby', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ group_by: groupCol, value: valCol, agg_func: aggFunc })
+      body: JSON.stringify({
+        group_by: groupCol,
+        value: valCol,
+        agg_func: aggFunc,
+        csv_content: sessionStorage.getItem('shopscope_active_csv_content') || '',
+        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
+      })
     })
       .then(res => res.json())
       .then(data => {
