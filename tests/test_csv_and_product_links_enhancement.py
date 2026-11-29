@@ -179,5 +179,40 @@ class TestCSVAndProductLinksEnhancement(unittest.TestCase):
         self.assertEqual(res_analyze.status_code, 200)
         self.assertIn('sales_data.csv', res_analyze.get_data(as_text=True))
 
+    def test_09_custom_csv_upload_shows_summary_table_and_does_not_revert(self):
+        """Tests that custom CSV upload displays summary table and never falls back to sales_data.csv."""
+        import io
+        custom_csv = (
+            "Product,Category,Price,Quantity\n"
+            "Widget A,Electronics,299.99,50\n"
+            "Widget B,Home,149.50,120\n"
+            "Widget C,Electronics,89.00,30\n"
+        )
+        upload_res = self.client.post(
+            '/csv-analytics/upload',
+            data={'file': (io.BytesIO(custom_csv.encode('utf-8')), 'my_custom_stock.csv')},
+            content_type='multipart/form-data'
+        )
+        self.assertEqual(upload_res.status_code, 200)
+        self.assertEqual(upload_res.get_json()['original_name'], 'my_custom_stock.csv')
+
+        # Visit analyze page: must show custom dataset and Complete Dataset Summary table
+        analyze_res = self.client.get('/csv-analytics/analyze')
+        self.assertEqual(analyze_res.status_code, 200)
+        page_html = analyze_res.get_data(as_text=True)
+        self.assertIn('my_custom_stock.csv', page_html)
+        self.assertNotIn('sales_data.csv', page_html)
+        self.assertIn('Complete Dataset Summary', page_html)
+        self.assertIn('Price', page_html)
+        self.assertIn('Quantity', page_html)
+
+        # Test restore API
+        restore_res = self.client.post(
+            '/csv-analytics/api/restore-csv',
+            json={'csv_content': custom_csv, 'original_name': 'restored_stock.csv'}
+        )
+        self.assertEqual(restore_res.status_code, 200)
+        self.assertTrue(restore_res.get_json()['success'])
+
 if __name__ == '__main__':
     unittest.main()

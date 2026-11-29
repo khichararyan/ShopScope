@@ -82,6 +82,18 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    // Cache file content in browser sessionStorage for resilience across serverless containers
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        sessionStorage.setItem('shopscope_active_csv_content', evt.target.result);
+        sessionStorage.setItem('shopscope_active_csv_name', file.name);
+      } catch (e) {
+        console.warn('Could not cache CSV in sessionStorage:', e);
+      }
+    };
+    reader.readAsText(file);
+
     const formData = new FormData();
     formData.append('file', file);
 
@@ -110,6 +122,12 @@ document.addEventListener('DOMContentLoaded', () => {
    * Loads a pre-built sample dataset
    */
   function loadSampleDataset(sampleName, btn) {
+    // Clear custom uploaded CSV cache so sample takes active precedence
+    try {
+      sessionStorage.removeItem('shopscope_active_csv_content');
+      sessionStorage.removeItem('shopscope_active_csv_name');
+    } catch (e) {}
+
     const originalText = btn.innerHTML;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Loading...';
     btn.disabled = true;
@@ -160,6 +178,11 @@ document.addEventListener('DOMContentLoaded', () => {
    * Clears active session dataset
    */
   function clearActiveDataset() {
+    try {
+      sessionStorage.removeItem('shopscope_active_csv_content');
+      sessionStorage.removeItem('shopscope_active_csv_name');
+    } catch (e) {}
+
     fetch('/csv-analytics/clear-session', { method: 'POST' })
       .then(res => res.json())
       .then(data => {

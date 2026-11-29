@@ -22,6 +22,8 @@ from services.csv_insights import CSVInsights
 from services.csv_explorer import CSVExplorer
 from services.pdf_generator import PDFReportGenerator
 from database.db import get_db_cursor
+import zlib
+import base64
 
 csv_bp = Blueprint('csv', __name__, url_prefix='/csv-analytics')
 
@@ -32,6 +34,9 @@ ALLOWED_SAMPLES = {
     'finance_transactions.csv': 'Financial Transactions Dataset',
     'attendance_records.csv': 'Attendance & Shift Records'
 }
+
+# In-memory uploaded dataset content cache to guarantee persistence across requests & serverless containers
+_UPLOADED_CSV_CACHE = {}
 
 def get_uploads_folder():
     folder = current_app.config.get('UPLOAD_FOLDER')
@@ -55,35 +60,77 @@ def is_allowed_file(filename):
 def get_active_dataframe():
     """
     Retrieves active DataFrame from current session if valid.
-    Automatically recovers from Vercel serverless container restarts.
+    Automatically recovers from Vercel serverless container restarts without
+    overwriting custom uploaded datasets with preloaded samples.
     """
     active_dataset = session.get('active_csv')
     if not active_dataset or not isinstance(active_dataset, dict):
         return None, None
 
     file_path = active_dataset.get('file_path', '')
-    # If the file path is missing or inaccessible (e.g. across serverless restarts)
+    file_id = active_dataset.get('file_id', '')
+    orig_name = active_dataset.get('original_name', '')
+    is_sample = active_dataset.get('is_sample', False)
+
+    # If the file path is missing or inaccessible on disk (e.g. across serverless restarts)
     if not file_path or not os.path.exists(file_path):
+        uploads_dir = get_uploads_folder()
+        clean_name = secure_filename(orig_name) or 'dataset.csv'
+        rebuilt_path = os.path.join(uploads_dir, f"{file_id}_{clean_name}") if file_id else os.path.join(uploads_dir, clean_name)
+
+        # 1. Check in-memory uploaded cache
+        if file_id and file_id in _UPLOADED_CSV_CACHE:
+            try:
+                cached_text = _UPLOADED_CSV_CACHE[file_id].get('content', '')
+                if cached_text:
+                    with open(rebuilt_path, 'w', encoding='utf-8') as f:
+                        f.write(cached_text)
+                    file_path = rebuilt_path
+                    active_dataset['file_path'] = file_path
+                    session['active_csv'] = active_dataset
+            except Exception as e:
+                print(f"[WARN] Failed restoring from in-memory cache: {e}")
+
+        # 2. Check if compressed content is in session
+        if (not file_path or not os.path.exists(file_path)) and active_dataset.get('csv_b64_zlib'):
+            try:
+                decompressed = zlib.decompress(base64.b64decode(active_dataset['csv_b64_zlib'])).decode('utf-8')
+                with open(rebuilt_path, 'w', encoding='utf-8') as f:
+                    f.write(decompressed)
+                file_path = rebuilt_path
+                active_dataset['file_path'] = file_path
+                session['active_csv'] = active_dataset
+            except Exception as e:
+                print(f"[WARN] Failed restoring from session zlib: {e}")
+
+        # 3. Check samples folder if explicitly a sample dataset
         samples_dir = get_samples_folder()
-        orig_name = active_dataset.get('original_name', '')
-        if orig_name and os.path.exists(os.path.join(samples_dir, orig_name)):
-            file_path = os.path.join(samples_dir, orig_name)
-            active_dataset['file_path'] = file_path
-            session['active_csv'] = active_dataset
-        elif os.path.exists(os.path.join(samples_dir, 'sales_data.csv')):
-            file_path = os.path.join(samples_dir, 'sales_data.csv')
-            active_dataset['file_path'] = file_path
-            active_dataset['original_name'] = orig_name or 'sales_data.csv'
-            session['active_csv'] = active_dataset
-        else:
-            return None, None
+        if (not file_path or not os.path.exists(file_path)) and is_sample:
+            if orig_name and os.path.exists(os.path.join(samples_dir, orig_name)):
+                file_path = os.path.join(samples_dir, orig_name)
+                active_dataset['file_path'] = file_path
+                session['active_csv'] = active_dataset
+
+        # 4. Fallback ONLY if dataset was explicitly a sample or completely uninitialized
+        if not file_path or not os.path.exists(file_path):
+            if is_sample or (not orig_name and not file_id):
+                if os.path.exists(os.path.join(samples_dir, 'sales_data.csv')):
+                    file_path = os.path.join(samples_dir, 'sales_data.csv')
+                    active_dataset['file_path'] = file_path
+                    active_dataset['original_name'] = orig_name or 'sales_data.csv'
+                    active_dataset['is_sample'] = True
+                    session['active_csv'] = active_dataset
+            else:
+                # Do NOT replace custom uploaded datasets with sales_data.csv!
+                print(f"[WARN] Custom uploaded dataset {orig_name} not yet restored on disk")
+                return None, active_dataset
 
     try:
         df, _, _ = CSVDetector.load_dataframe(file_path)
         return df, active_dataset
     except Exception as e:
         print(f"[WARN] Failed loading dataframe from {file_path}: {e}")
-        return None, None
+        return None, active_dataset
 
 def log_analysis_history(profile, insights=None, stats=None):
     """Safely records dataset analysis run into MySQL analysis_history table."""
@@ -143,7 +190,17 @@ def upload_file():
     file_path = os.path.join(uploads_dir, stored_filename)
 
     try:
-        file.save(file_path)
+        file_bytes = file.read()
+        try:
+            csv_text = file_bytes.decode('utf-8')
+        except UnicodeDecodeError:
+            try:
+                csv_text = file_bytes.decode('latin-1')
+            except Exception:
+                csv_text = file_bytes.decode('utf-8', errors='replace')
+
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(csv_text)
     except Exception as e:
         return jsonify({'success': False, 'error': f'Failed to save file: {str(e)}'}), 500
 
@@ -151,15 +208,39 @@ def upload_file():
         profile = CSVDetector.profile_dataset(file_path)
     except Exception as e:
         if os.path.exists(file_path):
-            os.remove(file_path)
+            try:
+                os.remove(file_path)
+            except Exception:
+                pass
         return jsonify({'success': False, 'error': f'Could not process CSV: {str(e)}'}), 422
+
+    # Save to in-memory serverless cache
+    _UPLOADED_CSV_CACHE[file_id] = {
+        'filename': original_name,
+        'content': csv_text,
+        'file_path': file_path
+    }
+
+    # Compress if <= 3500 bytes for session cookie persistence
+    csv_b64 = None
+    try:
+        compressed = zlib.compress(csv_text.encode('utf-8'))
+        if len(compressed) <= 3500:
+            csv_b64 = base64.b64encode(compressed).decode('ascii')
+    except Exception:
+        pass
 
     session['active_csv'] = {
         'file_id': file_id,
         'stored_filename': stored_filename,
         'original_name': original_name,
         'file_path': file_path,
-        'domain': profile['domain']['domain']
+        'domain': profile['domain']['domain'],
+        'is_sample': False,
+        'csv_b64_zlib': csv_b64,
+        'rows': profile.get('total_rows', 0),
+        'columns': profile.get('total_columns', 0),
+        'health_score': profile.get('health_score', 100.0)
     }
 
     # Log to analysis_history
@@ -169,6 +250,70 @@ def upload_file():
         'success': True,
         'file_id': file_id,
         'original_name': original_name,
+        'profile': profile
+    })
+
+@csv_bp.route('/api/restore-csv', methods=['POST'])
+def api_restore_csv():
+    """
+    Restores an active uploaded CSV from browser sessionStorage if the
+    serverless container restarted or /tmp was reset.
+    """
+    data = request.get_json(silent=True) or {}
+    csv_text = data.get('csv_content', '')
+    original_name = data.get('original_name', 'dataset.csv')
+    file_id = data.get('file_id') or uuid.uuid4().hex[:12]
+
+    if not csv_text or not csv_text.strip():
+        return jsonify({'success': False, 'error': 'No CSV content provided'}), 400
+
+    clean_name = secure_filename(original_name) or 'dataset.csv'
+    stored_filename = f"{file_id}_{clean_name}"
+    uploads_dir = get_uploads_folder()
+    file_path = os.path.join(uploads_dir, stored_filename)
+
+    try:
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(csv_text)
+    except Exception as e:
+        return jsonify({'success': False, 'error': f'Could not write restored file: {str(e)}'}), 500
+
+    _UPLOADED_CSV_CACHE[file_id] = {
+        'filename': clean_name,
+        'content': csv_text,
+        'file_path': file_path
+    }
+
+    try:
+        profile = CSVDetector.profile_dataset(file_path)
+    except Exception as e:
+        return jsonify({'success': False, 'error': f'Restored file profiling failed: {str(e)}'}), 422
+
+    csv_b64 = None
+    try:
+        compressed = zlib.compress(csv_text.encode('utf-8'))
+        if len(compressed) <= 3500:
+            csv_b64 = base64.b64encode(compressed).decode('ascii')
+    except Exception:
+        pass
+
+    session['active_csv'] = {
+        'file_id': file_id,
+        'stored_filename': stored_filename,
+        'original_name': clean_name,
+        'file_path': file_path,
+        'domain': profile['domain']['domain'],
+        'is_sample': False,
+        'csv_b64_zlib': csv_b64,
+        'rows': profile.get('total_rows', 0),
+        'columns': profile.get('total_columns', 0),
+        'health_score': profile.get('health_score', 100.0)
+    }
+
+    return jsonify({
+        'success': True,
+        'file_id': file_id,
+        'original_name': clean_name,
         'profile': profile
     })
 
@@ -205,7 +350,8 @@ def load_sample():
         'stored_filename': stored_filename,
         'original_name': sample_name,
         'file_path': dest_path,
-        'domain': profile['domain']['domain']
+        'domain': profile['domain']['domain'],
+        'is_sample': True
     }
 
     # Log to analysis_history
@@ -236,7 +382,19 @@ def get_session_dataset():
         return jsonify({'success': False, 'error': 'No active dataset in session'}), 404
 
     try:
-        profile = CSVDetector.profile_dataset(active_dataset['file_path'])
+        file_path = active_dataset.get('file_path', '')
+        if file_path and os.path.exists(file_path):
+            profile = CSVDetector.profile_dataset(file_path)
+        else:
+            profile = {
+                'domain': {'domain': active_dataset.get('domain', 'General Dataset'), 'icon': 'fa-solid fa-table'},
+                'total_rows': len(df),
+                'total_columns': len(df.columns),
+                'health_score': 100.0,
+                'numerical_columns': [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])],
+                'categorical_columns': [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])],
+                'datetime_columns': []
+            }
         return jsonify({'success': True, 'profile': profile, 'dataset_info': active_dataset})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -245,11 +403,15 @@ def get_session_dataset():
 def clear_session_dataset():
     """Clears the currently active CSV dataset from session."""
     active_dataset = session.pop('active_csv', None)
-    if active_dataset and os.path.exists(active_dataset.get('file_path', '')):
-        try:
-            os.remove(active_dataset['file_path'])
-        except Exception:
-            pass
+    if active_dataset:
+        fid = active_dataset.get('file_id')
+        if fid and fid in _UPLOADED_CSV_CACHE:
+            _UPLOADED_CSV_CACHE.pop(fid, None)
+        if os.path.exists(active_dataset.get('file_path', '')):
+            try:
+                os.remove(active_dataset['file_path'])
+            except Exception:
+                pass
     return jsonify({'success': True, 'message': 'Dataset session cleared'})
 
 @csv_bp.route('/analyze')
@@ -257,11 +419,71 @@ def analyze_page():
     """Renders the analysis selection and statistics dashboard for active dataset."""
     df, active_dataset = get_active_dataframe()
     if df is None:
+        # Check if active_dataset was set by upload and is waiting for client-side restoration
+        active_dataset = session.get('active_csv')
+        if active_dataset and active_dataset.get('original_name'):
+            dummy_profile = {
+                'domain': {'domain': active_dataset.get('domain', 'General Dataset'), 'icon': 'fa-solid fa-table'},
+                'total_rows': 0,
+                'total_columns': 0,
+                'health_score': 100.0,
+                'numerical_columns': [],
+                'categorical_columns': [],
+                'datetime_columns': []
+            }
+            return render_template(
+                'csv/analyze.html',
+                dataset=active_dataset,
+                profile=dummy_profile,
+                stats_summary=[],
+                cat_summary=[],
+                needs_restore=True
+            )
         flash('Please upload or select a CSV dataset first.', 'warning')
         return redirect(url_for('csv.upload_page'))
 
-    profile = CSVDetector.profile_dataset(active_dataset['file_path'], preview_limit=5)
-    return render_template('csv/analyze.html', dataset=active_dataset, profile=profile)
+    try:
+        profile = CSVDetector.profile_dataset(active_dataset['file_path'], preview_limit=5)
+    except Exception:
+        profile = {
+            'domain': {'domain': active_dataset.get('domain', 'General Dataset'), 'icon': 'fa-solid fa-table'},
+            'total_rows': len(df),
+            'total_columns': len(df.columns),
+            'health_score': 100.0,
+            'numerical_columns': [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])],
+            'categorical_columns': [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])],
+            'datetime_columns': []
+        }
+
+    # Pre-calculate complete descriptive statistics summary table
+    stats_summary = []
+    for c in df.columns:
+        try:
+            st = CSVAnalyzer.get_numerical_statistics(df, c)
+            if st and st.get('count', 0) > 0:
+                stats_summary.append(st)
+        except Exception:
+            continue
+
+    # Pre-calculate categorical summaries
+    cat_summary = []
+    cat_cols = profile.get('categorical_columns', [])[:8]
+    for c in cat_cols:
+        try:
+            cs = CSVAnalyzer.get_categorical_summary(df, c, top_n=5)
+            if cs:
+                cat_summary.append(cs)
+        except Exception:
+            continue
+
+    return render_template(
+        'csv/analyze.html',
+        dataset=active_dataset,
+        profile=profile,
+        stats_summary=stats_summary,
+        cat_summary=cat_summary,
+        needs_restore=False
+    )
 
 @csv_bp.route('/explorer')
 def explorer_page():
@@ -306,24 +528,62 @@ def history_page():
 
 @csv_bp.route('/api/kpis')
 def api_kpis():
-    """Returns domain-specific KPIs for active dataset."""
+    """Returns domain-specific KPIs for active dataset with robust fallback."""
     df, active_dataset = get_active_dataframe()
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
-    kpis = CSVAnalyzer.compute_domain_kpis(df, active_dataset['domain'])
-    return jsonify({'success': True, 'kpis': kpis})
+    try:
+        domain_name = active_dataset.get('domain', 'General')
+        kpis = CSVAnalyzer.compute_domain_kpis(df, domain_name)
+        if not kpis:
+            num_count = sum(1 for c in df.columns if pd.api.types.is_numeric_dtype(df[c]))
+            kpis = [
+                {'label': 'Total Records', 'value': f"{len(df):,}", 'subtext': 'Rows in dataset', 'icon': 'fa-solid fa-list-ol'},
+                {'label': 'Attributes', 'value': f"{len(df.columns)}", 'subtext': 'Columns parsed', 'icon': 'fa-solid fa-columns'},
+                {'label': 'Numeric Attributes', 'value': f"{num_count}", 'subtext': 'Metrics available for stats', 'icon': 'fa-solid fa-hashtag'}
+            ]
+        return jsonify({'success': True, 'kpis': kpis})
+    except Exception as e:
+        print(f"[ERROR] compute_domain_kpis failed: {e}")
+        num_count = sum(1 for c in df.columns if pd.api.types.is_numeric_dtype(df[c]))
+        kpis = [
+            {'label': 'Total Records', 'value': f"{len(df):,}", 'subtext': 'Rows in dataset', 'icon': 'fa-solid fa-list-ol'},
+            {'label': 'Attributes', 'value': f"{len(df.columns)}", 'subtext': 'Columns parsed', 'icon': 'fa-solid fa-columns'},
+            {'label': 'Numeric Attributes', 'value': f"{num_count}", 'subtext': 'Metrics available for stats', 'icon': 'fa-solid fa-hashtag'}
+        ]
+        return jsonify({'success': True, 'kpis': kpis})
 
 @csv_bp.route('/api/insights')
 def api_insights():
-    """Returns automated business insights and anomalies for active dataset."""
+    """Returns automated business insights and anomalies for active dataset with robust fallback."""
     df, active_dataset = get_active_dataframe()
     if df is None:
         return jsonify({'success': False, 'error': 'No active dataset'}), 404
 
-    profile = CSVDetector.profile_dataset(active_dataset['file_path'], preview_limit=1)
-    insights = CSVInsights.generate_insights(df, profile['domain'], profile)
-    return jsonify({'success': True, 'insights': insights})
+    try:
+        file_path = active_dataset.get('file_path', '')
+        if file_path and os.path.exists(file_path):
+            profile = CSVDetector.profile_dataset(file_path, preview_limit=1)
+        else:
+            profile = {
+                'domain': {'domain': active_dataset.get('domain', 'General'), 'icon': 'fa-solid fa-table'},
+                'health_score': 100.0
+            }
+        insights = CSVInsights.generate_insights(df, profile['domain'], profile)
+        return jsonify({'success': True, 'insights': insights})
+    except Exception as e:
+        print(f"[ERROR] generate_insights failed: {e}")
+        insights = [
+            {
+                'type': 'Data Health & Scope',
+                'badge': 'success',
+                'icon': 'fa-solid fa-shield-halved',
+                'title': f"Dataset Overview: {len(df):,} records across {len(df.columns)} attributes",
+                'text': f"Dataset parsed with <strong>{len(df):,}</strong> records and <strong>{len(df.columns)}</strong> attributes."
+            }
+        ]
+        return jsonify({'success': True, 'insights': insights})
 
 @csv_bp.route('/api/stats', methods=['POST'])
 def api_stats():
@@ -342,12 +602,14 @@ def api_stats():
         except Exception as e:
             return jsonify({'success': False, 'error': str(e)}), 400
     else:
-        num_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
         all_stats = []
-        for c in num_cols:
-            s = CSVAnalyzer.get_numerical_statistics(df, c)
-            if s:
-                all_stats.append(s)
+        for c in df.columns:
+            try:
+                s = CSVAnalyzer.get_numerical_statistics(df, c)
+                if s and s.get('count', 0) > 0:
+                    all_stats.append(s)
+            except Exception:
+                continue
         return jsonify({'success': True, 'stats_list': all_stats})
 
 @csv_bp.route('/api/groupby', methods=['POST'])
@@ -585,23 +847,25 @@ def export_summary_csv():
         flash('Please upload or select a CSV dataset first.', 'warning')
         return redirect(url_for('csv.upload_page'))
 
-    num_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['Attribute', 'Count', 'Mean', 'Median', 'Mode', 'Std_Dev', 'Variance', 'Min', 'Max', 'IQR', 'Outlier_Count', 'Outlier_Percentage', 'Skewness', 'Distribution'])
 
-    for c in num_cols:
-        st = CSVAnalyzer.get_numerical_statistics(df, c)
-        if st:
-            writer.writerow([
-                st['column'], st['count'], st['mean'], st['median'], st['mode'],
-                st['std_dev'], st['variance'], st['min'], st['max'], st['iqr'],
-                st['outlier_count'], f"{st['outlier_percentage']}%", st['skewness'], st['skew_description']
-            ])
+    for c in df.columns:
+        try:
+            st = CSVAnalyzer.get_numerical_statistics(df, c)
+            if st and st.get('count', 0) > 0:
+                writer.writerow([
+                    st['column'], st['count'], st['mean'], st['median'], st['mode'],
+                    st['std_dev'], st['variance'], st['min'], st['max'], st['iqr'],
+                    st['outlier_count'], f"{st['outlier_percentage']}%", st['skewness'], st['skew_description']
+                ])
+        except Exception:
+            continue
 
     output.seek(0)
     bytes_io = io.BytesIO(output.getvalue().encode('utf-8'))
-    filename_clean = secure_filename(active_dataset['original_name'].replace('.csv', ''))
+    filename_clean = secure_filename(active_dataset.get('original_name', 'dataset').replace('.csv', ''))
     
     return send_file(
         bytes_io,

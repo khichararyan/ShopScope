@@ -11,7 +11,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Initialize studio
   initStudio();
 
-  function initStudio() {
+  async function initStudio() {
+    await checkAndRestoreDataset();
     loadKPIs();
     loadInsights();
     fetchDatasetSchema();
@@ -19,6 +20,52 @@ document.addEventListener('DOMContentLoaded', () => {
     setupChartControls();
     setupStatsControls();
     loadCorrelationMatrix();
+    setupRestoreHandlers();
+  }
+
+  /**
+   * Restores active CSV from sessionStorage if serverless container was restarted
+   */
+  async function checkAndRestoreDataset() {
+    const rawContent = sessionStorage.getItem('shopscope_active_csv_content');
+    const origName = sessionStorage.getItem('shopscope_active_csv_name') || 'dataset.csv';
+    const banner = document.getElementById('restoreDatasetBanner');
+
+    if (rawContent && (window.ShopScopeNeedsRestore || banner)) {
+      try {
+        const res = await fetch('/csv-analytics/api/restore-csv', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ csv_content: rawContent, original_name: origName })
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (banner) {
+            banner.className = 'alert-box alert-success';
+            banner.innerHTML = `<i class="fa-solid fa-circle-check"></i> Dataset <strong>${escapeHtml(origName)}</strong> synchronized successfully! Updating analysis...`;
+          }
+          window.location.reload();
+          return true;
+        }
+      } catch (e) {
+        console.warn('Dataset auto-restore notice:', e);
+      }
+    }
+    return false;
+  }
+
+  function setupRestoreHandlers() {
+    const btnManualRestore = document.getElementById('btnManualRestore');
+    if (btnManualRestore) {
+      btnManualRestore.addEventListener('click', async () => {
+        btnManualRestore.disabled = true;
+        btnManualRestore.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing...';
+        const restored = await checkAndRestoreDataset();
+        if (!restored) {
+          window.location.reload();
+        }
+      });
+    }
   }
 
   /**
@@ -314,6 +361,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('statisticsDisplayArea');
     if (!container) return;
 
+    container.innerHTML = '<div style="text-align:center; padding: 2.5rem; color: var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Calculating statistics...</div>';
+
     fetch('/csv-analytics/api/stats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -324,12 +373,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.success) {
           if (data.stats) {
             container.innerHTML = renderSingleStatCard(data.stats);
-          } else if (data.stats_list) {
+          } else if (data.stats_list && data.stats_list.length > 0) {
             container.innerHTML = data.stats_list.map(s => renderSingleStatCard(s)).join('');
+          } else {
+            container.innerHTML = '<div style="text-align:center; padding: 2.5rem; color: var(--text-muted);"><i class="fa-solid fa-circle-info"></i> No numerical statistics found for this selection.</div>';
           }
+        } else {
+          container.innerHTML = `<div style="text-align:center; padding: 2.5rem; color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(data.error || 'Failed to load statistics')}</div>`;
         }
       })
-      .catch(err => console.error('Failed loading stats:', err));
+      .catch(err => {
+        console.error('Failed loading stats:', err);
+        container.innerHTML = '<div style="text-align:center; padding: 2.5rem; color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Network error loading statistics.</div>';
+      });
   }
 
   function renderSingleStatCard(stats) {

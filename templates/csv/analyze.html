@@ -5,6 +5,21 @@
 {% block content %}
 <div class="container" style="padding: 2.5rem 1.5rem 5rem;">
   <!-- Header Bar -->
+  {% if needs_restore %}
+  <div id="restoreDatasetBanner" class="alert-box alert-info" style="margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; border-left: 4px solid var(--primary); background: rgba(79, 70, 229, 0.1);">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <i class="fa-solid fa-arrows-rotate fa-spin" style="font-size: 1.25rem; color: var(--primary);"></i>
+      <div>
+        <strong style="color: var(--text-main);">Syncing Session:</strong>
+        <span style="color: var(--text-muted);">Restoring your uploaded dataset <strong style="color: var(--text-main);">{{ dataset.original_name }}</strong> from browser storage...</span>
+      </div>
+    </div>
+    <button type="button" id="btnManualRestore" class="btn btn-sm btn-primary">
+      <i class="fa-solid fa-cloud-arrow-up"></i> Sync Now
+    </button>
+  </div>
+  {% endif %}
+
   <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;">
     <div>
       <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem;">
@@ -63,6 +78,113 @@
         <i class="fa-solid fa-spinner fa-spin"></i> Synthesizing dataset patterns and anomalies...
       </div>
     </div>
+  </div>
+
+  <!-- Executive Dataset Summary & Descriptive Statistics Table -->
+  <div class="card" id="datasetSummaryCard" style="margin-bottom: 2.5rem; border-top: 4px solid var(--accent, #0ea5e9);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+          <i class="fa-solid fa-table-list" style="color: var(--primary);"></i> Complete Dataset Summary &amp; Descriptive Statistics
+        </h3>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+          University-grade univariate statistical summary across all numerical attributes, quartile bounds, and outlier diagnostics.
+        </p>
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <a href="/csv-analytics/reports/export-summary-csv" class="btn btn-secondary btn-sm" title="Export this summary table as CSV">
+          <i class="fa-solid fa-file-csv"></i> Download Summary CSV
+        </a>
+      </div>
+    </div>
+
+    {% if stats_summary and stats_summary|length > 0 %}
+    <div class="data-preview-table-container" style="max-height: 480px; overflow-y: auto; margin-bottom: 1.5rem;">
+      <table class="data-preview-table" style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+        <thead>
+          <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border);">
+            <th style="padding: 0.75rem 1rem; text-align: left;">Attribute</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">Count</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">Mean (Avg)</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">Median (Q2)</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">Std Dev</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">Min</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">Max</th>
+            <th style="padding: 0.75rem 1rem; text-align: right;">IQR</th>
+            <th style="padding: 0.75rem 1rem; text-align: center;">Outliers (IQR 1.5x)</th>
+            <th style="padding: 0.75rem 1rem; text-align: left;">Distribution</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in stats_summary %}
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 0.65rem 1rem; font-weight: 600; color: var(--text-main);">
+              <i class="fa-solid fa-hashtag" style="color: var(--primary); font-size: 0.75rem; margin-right: 0.35rem;"></i>
+              {{ s.column }}
+            </td>
+            <td style="padding: 0.65rem 1rem; text-align: right;">{{ "{:,}".format(s.count) }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: right; font-weight: 600;">{{ "{:,.2f}".format(s.mean) if s.mean is number else s.mean }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: right;">{{ "{:,.2f}".format(s.median) if s.median is number else s.median }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: right; color: var(--text-muted);">{{ "{:,.2f}".format(s.std_dev) if s.std_dev is number else s.std_dev }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: right;">{{ "{:,.2f}".format(s.min) if s.min is number else s.min }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: right;">{{ "{:,.2f}".format(s.max) if s.max is number else s.max }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: right;">{{ "{:,.2f}".format(s.iqr) if s.iqr is number else s.iqr }}</td>
+            <td style="padding: 0.65rem 1rem; text-align: center;">
+              {% if s.outlier_count > 0 %}
+                <span class="badge col-badge-cat" style="font-size: 0.75rem;" title="{{ s.outlier_count }} outliers ({{ s.outlier_percentage }}%)">
+                  <i class="fa-solid fa-triangle-exclamation"></i> {{ s.outlier_count }} ({{ s.outlier_percentage }}%)
+                </span>
+              {% else %}
+                <span class="badge col-badge-num" style="font-size: 0.75rem;">
+                  <i class="fa-solid fa-check"></i> Clean
+                </span>
+              {% endif %}
+            </td>
+            <td style="padding: 0.65rem 1rem;">
+              <span style="font-size: 0.8rem; font-weight: 500;">{{ s.skew_description }}</span>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">({{ "{:+.2f}".format(s.skewness) if s.skewness is number else s.skewness }})</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="background: var(--bg-body); border-radius: var(--radius-sm); padding: 1.5rem; text-align: center; color: var(--text-muted); margin-bottom: 1.5rem;">
+      <i class="fa-solid fa-circle-info" style="color: var(--primary); margin-right: 0.5rem;"></i>
+      No parametric numerical attributes found for statistical distribution modeling. Explore categorical patterns below or view Data Explorer.
+    </div>
+    {% endif %}
+
+    {% if cat_summary and cat_summary|length > 0 %}
+    <div style="border-top: 1px solid var(--border); padding-top: 1.25rem; margin-top: 0.5rem;">
+      <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fa-solid fa-tags" style="color: var(--primary);"></i> Categorical Attributes Summary
+      </h4>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;">
+        {% for cs in cat_summary %}
+        <div style="background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem;">
+            <strong style="color: var(--text-main); font-size: 0.9rem;">{{ cs.column }}</strong>
+            <span class="badge col-badge-cat" style="font-size: 0.75rem;">{{ cs.unique_count }} Distinct</span>
+          </div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem;">
+            Mode: <strong style="color: var(--text-main);">{{ cs.mode }}</strong> ({{ cs.mode_count }} occurrences, {{ cs.mode_percentage }}%)
+          </div>
+          {% if cs.top_categories %}
+          <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+            {% for cat in cs.top_categories[:4] %}
+            <span style="font-size: 0.72rem; background: var(--bg-card); border: 1px solid var(--border); padding: 0.15rem 0.45rem; border-radius: 4px; color: var(--text-muted);">
+              {{ cat.value }}: {{ cat.count }} ({{ cat.percentage }}%)
+            </span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <!-- Analysis Studio Navigation Tabs -->
@@ -257,6 +379,9 @@
 
 <!-- Chart.js Library -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  window.ShopScopeNeedsRestore = {{ 'true' if needs_restore else 'false' }};
+</script>
 <script src="/static/js/csv_analysis_studio.js"></script>
 
 <script>
