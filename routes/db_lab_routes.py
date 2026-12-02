@@ -397,14 +397,77 @@ def practice_queries():
                     'explanation': 'Set operation UNION combining student and employee entities into a unified address list.'
                 }
             ]
+        },
+        {
+            'category': 'Database Views (CREATE OR REPLACE VIEW, Virtual Tables)',
+            'description': 'Virtual relational tables encapsulating complex multi-table joins, aggregations, and read-only analytics.',
+            'queries': [
+                {
+                    'id': 'q13',
+                    'title': 'Create & Query Department Salary Summary View',
+                    'sql': "CREATE OR REPLACE VIEW vw_dept_salary_summary AS\nSELECT d.dept_id, d.dept_name, d.location, d.budget AS dept_budget,\n       COUNT(e.emp_id) AS total_staff,\n       ROUND(COALESCE(AVG(e.salary), 0), 2) AS avg_salary,\n       ROUND(COALESCE(MAX(e.salary), 0), 2) AS max_salary\nFROM practice_departments d\nLEFT JOIN practice_employees e ON d.dept_id = e.dept_id\nGROUP BY d.dept_id, d.dept_name, d.location, d.budget;\n\nSELECT * FROM vw_dept_salary_summary ORDER BY avg_salary DESC;",
+                    'explanation': 'Creates (or replaces) a reusable departmental analytics View joining departments and employees, then queries it like a regular table.'
+                },
+                {
+                    'id': 'q14',
+                    'title': 'Create & Query Student Honor Roll View',
+                    'sql': "CREATE OR REPLACE VIEW vw_honor_students AS\nSELECT s.student_id, s.full_name, s.major, s.gpa,\n       COUNT(en.enrollment_id) AS enrolled_courses\nFROM practice_students s\nLEFT JOIN practice_enrollments en ON s.student_id = en.student_id\nWHERE s.gpa >= 3.70\nGROUP BY s.student_id, s.full_name, s.major, s.gpa;\n\nSELECT * FROM vw_honor_students ORDER BY gpa DESC;",
+                    'explanation': 'Filters high-achieving students (GPA >= 3.70) and aggregates their enrolled course count into a virtual View.'
+                },
+                {
+                    'id': 'q15',
+                    'title': 'Create & Query Core Product Price Overview View',
+                    'sql': "CREATE OR REPLACE VIEW vw_product_price_overview AS\nSELECT p.product_id, p.title, c.name AS category_name,\n       p.current_price, p.rating_rate, p.stock_quantity\nFROM products p\nINNER JOIN categories c ON p.category_id = c.category_id;\n\nSELECT * FROM vw_product_price_overview ORDER BY rating_rate DESC LIMIT 10;",
+                    'explanation': 'Demonstrates creating a safe read-only analytical View over core ShopScope tables (products + categories).'
+                },
+                {
+                    'id': 'q16',
+                    'title': 'Inspect All Database Views (SHOW FULL TABLES)',
+                    'sql': "SHOW FULL TABLES WHERE Table_type = 'VIEW';",
+                    'explanation': 'Lists all virtual Views currently registered in the active database schema.'
+                }
+            ]
+        },
+        {
+            'category': 'Database Triggers (AFTER INSERT, AFTER UPDATE, Validation)',
+            'description': 'Event-driven procedural rules that fire automatically on INSERT or UPDATE to maintain audit trails and enforce data integrity.',
+            'queries': [
+                {
+                    'id': 'q17',
+                    'title': 'New Hire Audit Trigger (AFTER INSERT)',
+                    'sql': "CREATE TABLE IF NOT EXISTS practice_audit_log (\n    log_id INT PRIMARY KEY AUTO_INCREMENT,\n    table_name VARCHAR(64) NOT NULL,\n    action_type VARCHAR(30) NOT NULL,\n    record_ref VARCHAR(100),\n    details VARCHAR(255),\n    logged_at DATETIME DEFAULT CURRENT_TIMESTAMP\n);\n\nDROP TRIGGER IF EXISTS trg_practice_emp_insert;\nCREATE TRIGGER trg_practice_emp_insert\nAFTER INSERT ON practice_employees\nFOR EACH ROW\nBEGIN\n    INSERT INTO practice_audit_log (table_name, action_type, record_ref, details, logged_at)\n    VALUES ('practice_employees', 'NEW_HIRE', NEW.email, CONCAT(NEW.first_name, ' ', NEW.last_name), NOW());\nEND;\n\nDELETE FROM practice_employees WHERE email = 'neha.verma@college.edu';\nINSERT INTO practice_employees (first_name, last_name, email, hire_date, salary, dept_id)\nVALUES ('Neha', 'Verma', 'neha.verma@college.edu', '2026-01-15', 82000.00, 1);\n\nSELECT * FROM practice_audit_log ORDER BY log_id DESC LIMIT 5;",
+                    'explanation': 'Creates an AFTER INSERT trigger on practice_employees that automatically records every new faculty hire into practice_audit_log.'
+                },
+                {
+                    'id': 'q18',
+                    'title': 'Conditional Salary Change Audit Trigger (AFTER UPDATE + DELIMITER)',
+                    'sql': "DELIMITER $$\nDROP TRIGGER IF EXISTS trg_practice_emp_salary_audit$$\nCREATE TRIGGER trg_practice_emp_salary_audit\nAFTER UPDATE ON practice_employees\nFOR EACH ROW\nBEGIN\n    IF OLD.salary != NEW.salary THEN\n        INSERT INTO practice_audit_log (table_name, action_type, record_ref, details, logged_at)\n        VALUES ('practice_employees', 'SALARY_UPDATE', CONCAT('emp_id=', NEW.emp_id), CONCAT(OLD.salary, ' -> ', NEW.salary), NOW());\n    END IF;\nEND$$\nDELIMITER ;\n\nUPDATE practice_employees SET salary = salary + 2500.00 WHERE emp_id = 104;\nSELECT * FROM practice_audit_log WHERE action_type = 'SALARY_UPDATE' ORDER BY log_id DESC LIMIT 5;",
+                    'explanation': 'Demonstrates MySQL DELIMITER syntax and conditional OLD vs NEW comparison inside an AFTER UPDATE trigger.'
+                },
+                {
+                    'id': 'q19',
+                    'title': 'Budget Integrity Validation Trigger (BEFORE INSERT + SIGNAL)',
+                    'sql': "DROP TRIGGER IF EXISTS trg_validate_dept_budget;\nCREATE TRIGGER trg_validate_dept_budget\nBEFORE INSERT ON practice_departments\nFOR EACH ROW\nBEGIN\n    IF NEW.budget < 0 THEN\n        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Department budget cannot be negative';\n    END IF;\nEND;\n\nSHOW TRIGGERS;",
+                    'explanation': 'Creates a BEFORE INSERT constraint trigger that aborts inserts with negative department budgets, then displays registered triggers.'
+                },
+                {
+                    'id': 'q20',
+                    'title': 'Inspect Active Triggers (SHOW TRIGGERS)',
+                    'sql': "SHOW TRIGGERS;",
+                    'explanation': 'Displays all currently active triggers, their target tables, and trigger definitions.'
+                }
+            ]
         }
     ]
+
+    total_queries = sum(len(cat['queries']) for cat in query_categories)
 
     return render_template(
         'db_lab/practice_queries.html',
         active_tab='practice_queries',
         db_status=db_status,
-        categories=query_categories
+        categories=query_categories,
+        total_queries=total_queries
     )
 
 

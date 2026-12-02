@@ -11,7 +11,7 @@
           <i class="fa-solid fa-code" style="color: var(--primary);"></i> SQL Query Console
         </h3>
         <p class="text-muted mb-0" style="font-size: 0.85rem;">
-          Execute SQL statements against the relational database. Default is strictly <strong>Read-Only</strong>.
+          Execute SQL queries, Views, Triggers, and DDL batches against the relational database.
         </p>
       </div>
 
@@ -20,7 +20,7 @@
         <div class="d-flex align-items-center gap-1" style="background: var(--bg-body); padding: 0.35rem 0.65rem; border-radius: var(--radius-sm); border: 1px solid var(--border);">
           <label for="executionMode" style="font-size: 0.8rem; font-weight: 600; margin: 0; color: var(--text-main);">Mode:</label>
           <select id="executionMode" class="form-select" style="font-size: 0.8rem; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
-            <option value="auto" selected>Auto-Execute (SELECT, CREATE TABLE, INSERT, UPDATE, DELETE)</option>
+            <option value="auto" selected>Auto-Execute (SELECT, VIEW, TRIGGER, CREATE, DML)</option>
             <option value="read_only">Read-Only (SELECT / SHOW / DESCRIBE)</option>
             <option value="write_practice">Practice Data Modification (Strict Practice Tables Only)</option>
           </select>
@@ -36,6 +36,10 @@
           <option value="SELECT first_name, last_name, salary FROM practice_employees WHERE salary > (SELECT AVG(salary) FROM practice_employees);">5. Above-Average Faculty (Subquery)</option>
           <option value="CREATE TABLE IF NOT EXISTS student_marks (&#10;    roll_no INT PRIMARY KEY AUTO_INCREMENT,&#10;    student_name VARCHAR(100) NOT NULL,&#10;    subject VARCHAR(50) NOT NULL,&#10;    marks INT DEFAULT 0,&#10;    grade VARCHAR(2)&#10;);&#10;&#10;INSERT INTO student_marks (student_name, subject, marks, grade) VALUES&#10;('Aryan Khichar', 'DBMS', 98, 'A+'),&#10;('Aditya Sharma', 'Operating Systems', 92, 'A'),&#10;('Priya Nair', 'Data Structures', 95, 'A+');&#10;&#10;SELECT * FROM student_marks;">6. DDL + DML Batch: Create Table &amp; Insert Marks</option>
           <option value="SELECT product_id, title, brand, current_price, rating_rate FROM products LIMIT 10;">7. Core Catalog Products (Limited SELECT)</option>
+          <option value="CREATE OR REPLACE VIEW vw_dept_salary_summary AS&#10;SELECT d.dept_id, d.dept_name, COUNT(e.emp_id) AS total_staff,&#10;       ROUND(COALESCE(AVG(e.salary), 0), 2) AS avg_salary&#10;FROM practice_departments d&#10;LEFT JOIN practice_employees e ON d.dept_id = e.dept_id&#10;GROUP BY d.dept_id, d.dept_name;&#10;&#10;SELECT * FROM vw_dept_salary_summary ORDER BY avg_salary DESC;">8. Database View: Create &amp; Query Department Summary</option>
+          <option value="CREATE TABLE IF NOT EXISTS practice_audit_log (&#10;    log_id INT PRIMARY KEY AUTO_INCREMENT,&#10;    table_name VARCHAR(64) NOT NULL,&#10;    action_type VARCHAR(30) NOT NULL,&#10;    record_ref VARCHAR(100),&#10;    details VARCHAR(255),&#10;    logged_at DATETIME DEFAULT CURRENT_TIMESTAMP&#10;);&#10;&#10;DROP TRIGGER IF EXISTS trg_practice_emp_insert;&#10;CREATE TRIGGER trg_practice_emp_insert&#10;AFTER INSERT ON practice_employees&#10;FOR EACH ROW&#10;BEGIN&#10;    INSERT INTO practice_audit_log (table_name, action_type, record_ref, details, logged_at)&#10;    VALUES ('practice_employees', 'NEW_HIRE', NEW.email, CONCAT(NEW.first_name, ' ', NEW.last_name), NOW());&#10;END;&#10;&#10;DELETE FROM practice_employees WHERE email = 'neha.verma@college.edu';&#10;INSERT INTO practice_employees (first_name, last_name, email, hire_date, salary, dept_id)&#10;VALUES ('Neha', 'Verma', 'neha.verma@college.edu', '2026-01-15', 82000.00, 1);&#10;&#10;SELECT * FROM practice_audit_log ORDER BY log_id DESC LIMIT 5;">9. Database Trigger: AFTER INSERT Audit Log Demo</option>
+          <option value="SHOW TRIGGERS;">10. Inspect Active Triggers (SHOW TRIGGERS)</option>
+          <option value="SHOW FULL TABLES WHERE Table_type = 'VIEW';">11. Inspect Active Views (SHOW FULL TABLES)</option>
         </select>
 
         <button type="button" class="btn btn-sm btn-success" onclick="window.openCreateTableModal()" style="background: #10b981; border-color: #059669; font-weight: 700;" title="Create new table via Visual Builder or DDL">
@@ -274,7 +278,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Render Table
   function renderResults(data) {
-    const isSelect = data.statement_type === 'SELECT' || (!data.statement_type && data.columns && data.columns.length > 0);
+    const stmtUpper = (data.statement_type || '').toUpperCase();
+    const isSelect = ['SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'PRAGMA'].includes(stmtUpper) ||
+                     (data.columns && data.columns.length > 0);
     
     if (isSelect) {
       statsDiv.innerHTML = `
@@ -285,10 +291,15 @@ document.addEventListener('DOMContentLoaded', function() {
         <span class="badge" style="background: var(--bg-body); color: var(--text-main); border: 1px solid var(--border);">
           <i class="fa-solid fa-list-ol"></i> ${data.row_count} row${data.row_count === 1 ? '' : 's'} returned
         </span>
+        ${data.message ? `<span class="text-muted" style="font-size: 0.8rem;">${escapeHtml(data.message)}</span>` : ''}
       `;
 
       if (!data.rows || data.rows.length === 0) {
         emptyNotice.style.display = 'block';
+        emptyNotice.innerHTML = `
+          <i class="fa-regular fa-folder-open fa-2x mb-2" style="opacity: 0.5;"></i>
+          <p class="mb-0">${escapeHtml(data.message || 'Query executed successfully, but returned 0 rows.')}</p>
+        `;
         return;
       }
 

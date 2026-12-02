@@ -7,7 +7,8 @@ import os
 import re
 import sqlite3
 import time
-from datetime import datetime
+from decimal import Decimal
+from datetime import datetime, date as dt_date, time as dt_time
 from typing import Dict, Any, List, Optional, Tuple
 from database.db import get_db_cursor
 from services.sql_safety_service import (
@@ -134,6 +135,20 @@ PRACTICE_TABLES_SCHEMA = {
             (9, 506, 305, 'Spring 2024', 'A-'),
             (10, 507, 301, 'Fall 2024', 'B-')
         ]
+    },
+    'practice_audit_log': {
+        'description': 'Audit trail populated automatically by Database Triggers on practice tables',
+        'columns': [
+            {'name': 'log_id', 'type': 'INT', 'key': 'PRI', 'null': 'NO', 'extra': 'AUTO_INCREMENT'},
+            {'name': 'table_name', 'type': 'VARCHAR(64)', 'key': '', 'null': 'NO', 'extra': ''},
+            {'name': 'action_type', 'type': 'VARCHAR(30)', 'key': '', 'null': 'NO', 'extra': ''},
+            {'name': 'record_ref', 'type': 'VARCHAR(100)', 'key': '', 'null': 'YES', 'extra': ''},
+            {'name': 'details', 'type': 'VARCHAR(255)', 'key': '', 'null': 'YES', 'extra': ''},
+            {'name': 'logged_at', 'type': 'DATETIME', 'key': '', 'null': 'YES', 'extra': 'DEFAULT CURRENT_TIMESTAMP'}
+        ],
+        'sample_rows': [
+            (1, 'practice_employees', 'SYSTEM_INIT', 'emp_id=101..107', 'Initial 7 faculty records seeded for Trigger Lab', '2026-11-10 09:00:00')
+        ]
     }
 }
 
@@ -143,19 +158,190 @@ def clean_mysql_for_sqlite(sql: str) -> str:
     if not sql:
         return ""
     cleaned = sql
-    cleaned = re.sub(r'\bINT(?:EGER)?\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r'\bBIGINT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bINT(?:EGER)?\s+(?:NOT\s+NULL\s+)?AUTO_INCREMENT\s+PRIMARY\s+KEY\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bBIGINT\s+(?:NOT\s+NULL\s+)?AUTO_INCREMENT\s+PRIMARY\s+KEY\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bINT(?:EGER)?\s+PRIMARY\s+KEY\s+AUTO_INCREMENT\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bBIGINT\s+PRIMARY\s+KEY\s+AUTO_INCREMENT\b', 'INTEGER PRIMARY KEY AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r'\bAUTO_INCREMENT\b', 'AUTOINCREMENT', cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r'\bENGINE\s*=\s*[A-Za-z0-9_]+\b', '', cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r'\b(?:DEFAULT\s+)?(?:CHARSET|CHARACTER\s+SET)\s*=?\s*[A-Za-z0-9_]+\b', '', cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r'\bCOLLATE\s*=?\s*[A-Za-z0-9_]+\b', '', cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\bON\s+UPDATE\s+CURRENT_TIMESTAMP\b', '', cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r'\bUNSIGNED\b', '', cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\bCOMMENT\s+'[^']*'", '', cleaned, flags=re.IGNORECASE)
     return cleaned.strip()
 
 
+def _translate_mysql_trigger_to_sqlite(stmt: str) -> List[str]:
+    """
+    Translates standard MySQL CREATE TRIGGER statements into SQLite-compatible DDL.
+    Handles DEFINER, OR REPLACE, @session variables, wrapping IF ... THEN ... END IF,
+    SIGNAL SQLSTATE validation errors, and BEFORE INSERT/UPDATE SET NEW.col = ...
+    """
+    cleaned = re.sub(r'\bDEFINER\s*=\s*\S+\s+', '', stmt, flags=re.IGNORECASE).strip()
+
+    pre_stmts: List[str] = []
+    # Support CREATE OR REPLACE TRIGGER syntax in SQLite
+    m_or_rep = re.match(
+        r'^CREATE\s+OR\s+REPLACE\s+TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?([`a-zA-Z0-9_]+)',
+        cleaned, flags=re.IGNORECASE
+    )
+    if m_or_rep:
+        trg_name = m_or_rep.group(1).replace('`', '')
+        pre_stmts.append(f"DROP TRIGGER IF EXISTS `{trg_name}`;")
+        cleaned = re.sub(r'^CREATE\s+OR\s+REPLACE\s+TRIGGER', 'CREATE TRIGGER', cleaned, count=1, flags=re.IGNORECASE)
+
+    # Replace MySQL session variables (@var) with NULL so COALESCE(@var, 'default') works cleanly
+    cleaned = re.sub(r'(?<![\w\'"])@[A-Za-z_][A-Za-z0-9_]*', 'NULL', cleaned)
+
+    # Split trigger header and body around BEGIN ... END
+    m_full = re.match(
+        r'^(CREATE\s+TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?[`a-zA-Z0-9_]+\s+(BEFORE|AFTER)\s+(INSERT|UPDATE(?:\s+OF\s+[^;]+?)?|DELETE)\s+ON\s+([`a-zA-Z0-9_]+)\s+FOR\s+EACH\s+ROW)\s+BEGIN\s+(.*?)\s+END\s*;?\s*$',
+        cleaned, flags=re.IGNORECASE | re.DOTALL
+    )
+    if not m_full:
+        # Single-statement trigger (no BEGIN ... END) or custom WHEN clause already
+        # Handle inline SIGNAL SQLSTATE if present
+        cleaned = re.sub(
+            r"SIGNAL\s+SQLSTATE\s+'[^']+'\s+SET\s+MESSAGE_TEXT\s*=\s*('[^']*'|\"[^\"]*\")",
+            r"SELECT RAISE(ABORT, \1)",
+            cleaned, flags=re.IGNORECASE
+        )
+        return pre_stmts + [clean_mysql_for_sqlite(cleaned)]
+
+    header = m_full.group(1)
+    timing = m_full.group(2).upper()
+    event = m_full.group(3).upper()
+    on_table = m_full.group(4).replace('`', '').strip()
+    body = m_full.group(5).strip()
+
+    # Translate MySQL SIGNAL SQLSTATE inside body to SQLite RAISE(ABORT, ...)
+    body = re.sub(
+        r"SIGNAL\s+SQLSTATE\s+'[^']+'\s+SET\s+MESSAGE_TEXT\s*=\s*('[^']*'|\"[^\"]*\")",
+        r"SELECT RAISE(ABORT, \1)",
+        body, flags=re.IGNORECASE
+    )
+
+    when_clause = ""
+    # Check if body is wrapped in IF <condition> THEN <inner_stmts> END IF;
+    m_if = re.match(
+        r'^\s*IF\s+(.+?)\s+THEN\s+(.*?)\s+END\s+IF\s*;?\s*$',
+        body, flags=re.IGNORECASE | re.DOTALL
+    )
+    if m_if and not re.search(r'\b(?:ELSE|ELSEIF)\b', m_if.group(2), flags=re.IGNORECASE):
+        when_clause = f" WHEN ({m_if.group(1).strip()})"
+        body = m_if.group(2).strip()
+
+    # Handle BEFORE INSERT/UPDATE SET NEW.col = expr; (SQLite doesn't allow assigning NEW.col)
+    if timing == 'BEFORE' and re.search(r'\bSET\s+NEW\.[a-zA-Z0-9_]+\s*=', body, flags=re.IGNORECASE):
+        assignments = re.findall(r'\bSET\s+NEW\.([a-zA-Z0-9_]+)\s*=\s*([^;]+);?', body, flags=re.IGNORECASE)
+        remaining = re.sub(r'\bSET\s+NEW\.([a-zA-Z0-9_]+)\s*=\s*([^;]+);?', '', body, flags=re.IGNORECASE).strip()
+        if assignments and not remaining:
+            set_sql = ", ".join([f"`{col}` = {expr.strip()}" for col, expr in assignments])
+            header = re.sub(r'\bBEFORE\b', 'AFTER', header, count=1, flags=re.IGNORECASE)
+            body = f"UPDATE `{on_table}` SET {set_sql} WHERE rowid = NEW.rowid;"
+
+    if not body.endswith(';'):
+        body += ';'
+
+    sqlite_trigger = f"{header}{when_clause}\nBEGIN\n  {clean_mysql_for_sqlite(body)}\nEND;"
+    return pre_stmts + [sqlite_trigger]
+
+
+def _prepare_sqlite_statements(stmt: str) -> Tuple[List[str], str]:
+    """
+    Translates a single validated MySQL-dialect statement into one or more SQLite
+    statements plus its effective result-set statement type ('SELECT', 'PRAGMA', or original).
+    """
+    raw = stmt.strip().rstrip(';').strip()
+    upper = raw.upper()
+
+    # 1. SHOW / DESCRIBE commands -> sqlite_master / PRAGMA equivalents
+    if re.match(r'^SHOW\s+TRIGGERS\b', upper):
+        return [
+            "SELECT name AS Trigger_name, tbl_name AS Table_name, sql AS Statement "
+            "FROM sqlite_master WHERE type = 'trigger' ORDER BY tbl_name, name;"
+        ], 'SHOW'
+
+    if re.match(r'^SHOW\s+VIEWS\b', upper) or re.match(r"^SHOW\s+FULL\s+TABLES\b.*Table_type\s*=\s*['\"]VIEW['\"]", raw, re.IGNORECASE):
+        return [
+            "SELECT name AS View_name, sql AS Definition "
+            "FROM sqlite_master WHERE type = 'view' ORDER BY name;"
+        ], 'SHOW'
+
+    if re.match(r'^SHOW\s+FULL\s+TABLES\b', upper):
+        return [
+            "SELECT name AS Table_name, CASE WHEN type = 'view' THEN 'VIEW' ELSE 'BASE TABLE' END AS Table_type "
+            "FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name;"
+        ], 'SHOW'
+
+    if re.match(r'^SHOW\s+TABLES\b', upper):
+        return [
+            "SELECT name AS Tables_in_shopscope FROM sqlite_master "
+            "WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name;"
+        ], 'SHOW'
+
+    m_show_create = re.match(r'^SHOW\s+CREATE\s+(VIEW|TRIGGER|TABLE)\s+([`a-zA-Z0-9_]+)', raw, re.IGNORECASE)
+    if m_show_create:
+        obj_kind = m_show_create.group(1).lower()
+        obj_name = m_show_create.group(2).replace('`', '').strip()
+        return [
+            f"SELECT name AS Object_name, type AS Object_type, tbl_name AS Target_table, sql AS Create_Statement "
+            f"FROM sqlite_master WHERE type = '{obj_kind}' AND LOWER(name) = LOWER('{obj_name}');"
+        ], 'SHOW'
+
+    m_desc = re.match(r'^(?:DESCRIBE|DESC|SHOW\s+COLUMNS\s+FROM)\s+([`a-zA-Z0-9_]+)', raw, re.IGNORECASE)
+    if m_desc:
+        tbl = m_desc.group(1).replace('`', '').strip()
+        return [f"PRAGMA table_info(`{tbl}`);"], 'DESCRIBE'
+
+    # 2. CREATE OR REPLACE VIEW -> DROP VIEW IF EXISTS + CREATE VIEW
+    m_view = re.match(
+        r'^CREATE\s+(?:OR\s+REPLACE\s+)?(?:ALGORITHM\s*=\s*\S+\s+)?(?:DEFINER\s*=\s*\S+\s+)?(?:SQL\s+SECURITY\s+\S+\s+)?VIEW\s+(?:IF\s+NOT\s+EXISTS\s+)?([`a-zA-Z0-9_]+)\s+AS\s+(.+)$',
+        raw, flags=re.IGNORECASE | re.DOTALL
+    )
+    if m_view:
+        view_name = m_view.group(1).replace('`', '').strip()
+        select_body = clean_mysql_for_sqlite(m_view.group(2).strip())
+        has_or_replace = bool(re.match(r'^CREATE\s+OR\s+REPLACE\b', raw, re.IGNORECASE))
+        if has_or_replace:
+            return [
+                f"DROP VIEW IF EXISTS `{view_name}`;",
+                f"CREATE VIEW `{view_name}` AS {select_body};"
+            ], 'CREATE'
+        has_if_not_exists = bool(re.search(r'\bVIEW\s+IF\s+NOT\s+EXISTS\b', raw, re.IGNORECASE))
+        ine = "IF NOT EXISTS " if has_if_not_exists else ""
+        return [f"CREATE VIEW {ine}`{view_name}` AS {select_body};"], 'CREATE'
+
+    # 3. CREATE TRIGGER -> SQLite trigger translation
+    if re.match(r'^CREATE\s+(?:DEFINER\s*=\s*\S+\s+)?(?:OR\s+REPLACE\s+)?TRIGGER\b', raw, re.IGNORECASE):
+        return _translate_mysql_trigger_to_sqlite(raw), 'CREATE'
+
+    # 4. Default cleaned statement
+    stmt_type = SqlSafetyService.get_statement_type(stmt)
+    return [clean_mysql_for_sqlite(stmt)], stmt_type
+
+
+def _mysql_date_format(dt_val: Any, fmt: str) -> Optional[str]:
+    """Minimal MySQL DATE_FORMAT compatibility helper for SQLite."""
+    if dt_val is None:
+        return None
+    s = str(dt_val).strip()
+    dt_obj = None
+    for parser in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d', '%Y-%m-%dT%H:%M:%S'):
+        try:
+            dt_obj = datetime.strptime(s[:19], parser)
+            break
+        except ValueError:
+            continue
+    if dt_obj is None:
+        return s
+    py_fmt = fmt.replace('%i', '%M').replace('%s', '%S')
+    return dt_obj.strftime(py_fmt)
+
+
 def _get_sqlite_demo_db() -> sqlite3.Connection:
-    """Initializes or returns an in-memory SQLite database preloaded with ALL 24 core and practice tables."""
+    """Initializes or returns an in-memory SQLite database preloaded with ALL core, practice tables, views, and triggers."""
     global _SQLITE_DEMO_CONN
     if _SQLITE_DEMO_CONN is not None:
         return _SQLITE_DEMO_CONN
@@ -169,6 +355,11 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     conn.create_function("curtime", 0, lambda: datetime.now().strftime('%H:%M:%S'))
     conn.create_function("concat", -1, lambda *args: "".join(str(a) if a is not None else "" for a in args))
     conn.create_function("ifnull", 2, lambda a, b: b if a is None else a)
+    conn.create_function("greatest", -1, lambda *args: max([a for a in args if a is not None], default=None))
+    conn.create_function("least", -1, lambda *args: min([a for a in args if a is not None], default=None))
+    conn.create_function("date_format", 2, _mysql_date_format)
+    conn.create_function("database", 0, lambda: "shopscope_practice_sandbox")
+    conn.create_function("version", 0, lambda: "3.40 (Showcase Sandbox)")
 
     cursor = conn.cursor()
 
@@ -256,6 +447,20 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     cursor.executemany("""
         INSERT INTO practice_enrollments (enrollment_id, student_id, course_id, semester, grade) VALUES (?, ?, ?, ?, ?);
     """, PRACTICE_TABLES_SCHEMA['practice_enrollments']['sample_rows'])
+
+    cursor.execute("""
+        CREATE TABLE practice_audit_log (
+            log_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            table_name TEXT NOT NULL,
+            action_type TEXT NOT NULL,
+            record_ref TEXT,
+            details TEXT,
+            logged_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cursor.executemany("""
+        INSERT INTO practice_audit_log (log_id, table_name, action_type, record_ref, details, logged_at) VALUES (?, ?, ?, ?, ?, ?);
+    """, PRACTICE_TABLES_SCHEMA['practice_audit_log']['sample_rows'])
 
     # 2. Core ShopScope Tables (18)
     from services.catalog_fallback_service import CatalogFallbackService
@@ -544,6 +749,56 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     """)
     cursor.execute("INSERT INTO currency_cache (cache_id, currency_code, rate_to_inr) VALUES (1, 'USD', 92.35);")
 
+    # 3. Pre-seeded Analytical & Practice Views
+    cursor.execute("""
+        CREATE VIEW IF NOT EXISTS vw_dept_salary_summary AS
+        SELECT
+            d.dept_id,
+            d.dept_name,
+            d.location,
+            d.budget AS dept_budget,
+            COUNT(e.emp_id) AS total_staff,
+            ROUND(COALESCE(AVG(e.salary), 0), 2) AS avg_salary,
+            ROUND(COALESCE(MAX(e.salary), 0), 2) AS max_salary
+        FROM practice_departments d
+        LEFT JOIN practice_employees e ON d.dept_id = e.dept_id
+        GROUP BY d.dept_id, d.dept_name, d.location, d.budget;
+    """)
+
+    cursor.execute("""
+        CREATE VIEW IF NOT EXISTS vw_product_catalog_analytics AS
+        SELECT
+            p.product_id,
+            p.title,
+            p.brand,
+            c.name AS category_name,
+            p.current_price,
+            p.mrp_inr,
+            p.stock_quantity,
+            p.rating_rate,
+            p.rating_count
+        FROM products p
+        JOIN categories c ON p.category_id = c.category_id;
+    """)
+
+    # 4. Pre-seeded Practice Trigger (Logs salary revisions automatically)
+    cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_practice_emp_salary_audit
+        AFTER UPDATE ON practice_employees
+        FOR EACH ROW
+        WHEN (OLD.salary != NEW.salary)
+        BEGIN
+            INSERT INTO practice_audit_log (table_name, action_type, record_ref, details, logged_at)
+            VALUES (
+                'practice_employees',
+                'SALARY_UPDATE',
+                'emp_id=' || NEW.emp_id,
+                NEW.first_name || ' ' || NEW.last_name || ': ' || OLD.salary || ' -> ' || NEW.salary,
+                now()
+            );
+        END;
+    """)
+
     conn.commit()
     _SQLITE_DEMO_CONN = conn
     return _SQLITE_DEMO_CONN
@@ -629,6 +884,18 @@ class PracticeDbService:
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
                 """)
 
+                # 7. practice_audit_log
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS practice_audit_log (
+                        log_id INT AUTO_INCREMENT PRIMARY KEY,
+                        table_name VARCHAR(64) NOT NULL,
+                        action_type VARCHAR(30) NOT NULL,
+                        record_ref VARCHAR(100) NULL,
+                        details VARCHAR(255) NULL,
+                        logged_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                """)
+
                 # Populate default data if empty
                 cursor.execute("SELECT COUNT(*) AS cnt FROM practice_departments;")
                 if cursor.fetchone()['cnt'] == 0:
@@ -693,82 +960,103 @@ class PracticeDbService:
                 'mode': 'Interactive Showcase Sandbox (Zero-Downtime Demo)'
             }
 
+    @staticmethod
+    def _serialize_row(r: Dict[str, Any]) -> Dict[str, Any]:
+        """Normalizes MySQL/SQLite row values into JSON-safe Python primitives."""
+        clean_row = {}
+        for k, v in r.items():
+            if isinstance(v, (datetime, dt_date, dt_time)):
+                clean_row[k] = str(v)
+            elif isinstance(v, Decimal):
+                clean_row[k] = float(v)
+            elif isinstance(v, bytes):
+                clean_row[k] = v.decode('utf-8', errors='replace')
+            else:
+                clean_row[k] = v
+        return clean_row
+
+    @classmethod
+    def _build_table_entry(cls, t_name: str, cnt: int, is_view: bool, user_tables: set) -> Dict[str, Any]:
+        """Categorizes a table or view into Custom, Practice, Database Views, or Core."""
+        clean_name = t_name.strip().lower()
+        if is_view:
+            return {
+                'table_name': t_name,
+                'row_count': cnt,
+                'is_practice': True,
+                'is_custom': False,
+                'is_view': True,
+                'category': 'Database Views'
+            }
+
+        is_practice = clean_name.startswith('practice_')
+        is_custom = clean_name in user_tables or (not is_practice and clean_name not in PROTECTED_CORE_TABLES)
+
+        if is_custom:
+            category = 'Custom Created Tables'
+            is_practice = True
+        elif is_practice:
+            category = 'Practice Sandbox'
+        else:
+            category = 'Core ShopScope'
+
+        return {
+            'table_name': t_name,
+            'row_count': cnt,
+            'is_practice': is_practice,
+            'is_custom': is_custom,
+            'is_view': False,
+            'category': category
+        }
+
     @classmethod
     def list_all_tables(cls) -> List[Dict[str, Any]]:
-        """Returns all tables with row count and categorized into Custom, Practice, and Core."""
+        """Returns all tables and views with row count and category metadata."""
         tables = []
         user_tables = SqlSafetyService.get_user_created_tables()
 
         try:
             with get_db_cursor(commit=False, dictionary=True) as cursor:
-                cursor.execute("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE';")
+                cursor.execute("SHOW FULL TABLES;")
                 rows = cursor.fetchall()
                 for r in rows:
-                    t_name = list(r.values())[0]
-                    clean_name = t_name.strip().lower()
-                    cursor.execute(f"SELECT COUNT(*) AS cnt FROM `{t_name}`;")
-                    cnt = cursor.fetchone()['cnt']
-
-                    is_practice = clean_name.startswith('practice_')
-                    is_custom = clean_name in user_tables or (not is_practice and clean_name not in PROTECTED_CORE_TABLES)
-
-                    if is_custom:
-                        category = 'Custom Created Tables'
-                        is_practice = True
-                    elif is_practice:
-                        category = 'Practice Sandbox'
-                    else:
-                        category = 'Core ShopScope'
-
-                    tables.append({
-                        'table_name': t_name,
-                        'row_count': cnt,
-                        'is_practice': is_practice,
-                        'is_custom': is_custom,
-                        'category': category
-                    })
+                    vals = list(r.values())
+                    t_name = vals[0]
+                    t_type = str(vals[1]).upper() if len(vals) > 1 else 'BASE TABLE'
+                    is_view = (t_type == 'VIEW')
+                    try:
+                        cursor.execute(f"SELECT COUNT(*) AS cnt FROM `{t_name}`;")
+                        cnt = cursor.fetchone()['cnt']
+                    except Exception:
+                        cnt = 0
+                    tables.append(cls._build_table_entry(t_name, cnt, is_view, user_tables))
         except Exception:
             # SQLite fallback
             conn = _get_sqlite_demo_db()
             cursor = conn.cursor()
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+            cursor.execute("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';")
             rows = cursor.fetchall()
             for r in rows:
                 t_name = r['name']
-                clean_name = t_name.strip().lower()
-                cursor.execute(f"SELECT COUNT(*) AS cnt FROM {t_name};")
-                cnt = cursor.fetchone()['cnt']
+                is_view = (r['type'] == 'view')
+                try:
+                    cursor.execute(f"SELECT COUNT(*) AS cnt FROM `{t_name}`;")
+                    cnt = cursor.fetchone()['cnt']
+                except Exception:
+                    cnt = 0
+                tables.append(cls._build_table_entry(t_name, cnt, is_view, user_tables))
 
-                is_practice = clean_name.startswith('practice_')
-                is_custom = clean_name in user_tables or (not is_practice and clean_name not in PROTECTED_CORE_TABLES)
-
-                if is_custom:
-                    category = 'Custom Created Tables'
-                    is_practice = True
-                elif is_practice:
-                    category = 'Practice Sandbox'
-                else:
-                    category = 'Core ShopScope'
-
-                tables.append({
-                    'table_name': t_name,
-                    'row_count': cnt,
-                    'is_practice': is_practice,
-                    'is_custom': is_custom,
-                    'category': category
-                })
-
-        # Order tables: Custom Created first, then Practice Sandbox, then Core ShopScope
-        cat_order = {'Custom Created Tables': 0, 'Practice Sandbox': 1, 'Core ShopScope': 2}
-        tables.sort(key=lambda t: (cat_order.get(t['category'], 3), t['table_name']))
+        cat_order = {'Custom Created Tables': 0, 'Practice Sandbox': 1, 'Database Views': 2, 'Core ShopScope': 3}
+        tables.sort(key=lambda t: (cat_order.get(t['category'], 4), t['table_name']))
         return tables
 
     @classmethod
     def get_table_schema(cls, table_name: str) -> Dict[str, Any]:
-        """Returns schema metadata for a specified table: columns, types, nullability, keys."""
+        """Returns schema metadata for a specified table or view: columns, types, nullability, keys."""
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name)
         columns = []
         total_rows = 0
+        is_view = False
 
         # Check practice schema metadata first
         if safe_name in PRACTICE_TABLES_SCHEMA:
@@ -777,6 +1065,10 @@ class PracticeDbService:
 
         try:
             with get_db_cursor(commit=False, dictionary=True) as cursor:
+                cursor.execute("SHOW FULL TABLES LIKE %s;", (safe_name,))
+                tbl_info = cursor.fetchone()
+                if tbl_info and len(tbl_info) > 1 and str(list(tbl_info.values())[1]).upper() == 'VIEW':
+                    is_view = True
                 cursor.execute(f"DESCRIBE `{safe_name}`;")
                 desc_rows = cursor.fetchall()
                 if desc_rows:
@@ -793,7 +1085,11 @@ class PracticeDbService:
             conn = _get_sqlite_demo_db()
             cursor = conn.cursor()
             try:
-                cursor.execute(f"PRAGMA table_info({safe_name});")
+                cursor.execute("SELECT type FROM sqlite_master WHERE name = ?;", (safe_name,))
+                row_meta = cursor.fetchone()
+                if row_meta and row_meta['type'] == 'view':
+                    is_view = True
+                cursor.execute(f"PRAGMA table_info(`{safe_name}`);")
                 p_rows = cursor.fetchall()
                 if p_rows:
                     columns = [{
@@ -803,25 +1099,26 @@ class PracticeDbService:
                         'key': 'PRI' if r['pk'] else '',
                         'extra': 'PRIMARY KEY' if r['pk'] else ''
                     } for r in p_rows]
-                cursor.execute(f"SELECT COUNT(*) AS cnt FROM {safe_name};")
+                cursor.execute(f"SELECT COUNT(*) AS cnt FROM `{safe_name}`;")
                 total_rows = cursor.fetchone()['cnt']
             except Exception:
                 pass
 
         user_tables = SqlSafetyService.get_user_created_tables()
-        is_custom = safe_name in user_tables or (not safe_name.startswith('practice_') and safe_name not in PROTECTED_CORE_TABLES)
+        is_custom = (not is_view) and (safe_name in user_tables or (not safe_name.startswith('practice_') and safe_name not in PROTECTED_CORE_TABLES))
 
         return {
             'table_name': safe_name,
-            'is_practice': safe_name.startswith('practice_') or is_custom,
+            'is_practice': safe_name.startswith('practice_') or is_custom or is_view,
             'is_custom': is_custom,
+            'is_view': is_view,
             'total_rows': total_rows,
             'columns': columns
         }
 
     @classmethod
     def get_table_records(cls, table_name: str, limit: int = 50, offset: int = 0) -> Dict[str, Any]:
-        """Fetches paginated records from a table."""
+        """Fetches paginated records from a table or view."""
         safe_name = re.sub(r'[^a-zA-Z0-9_]', '', table_name)
         columns = []
         rows = []
@@ -835,16 +1132,7 @@ class PracticeDbService:
                 records = cursor.fetchall()
                 if records:
                     columns = list(records[0].keys())
-                    for r in records:
-                        clean_row = {}
-                        for k, v in r.items():
-                            if isinstance(v, (datetime, time)):
-                                clean_row[k] = str(v)
-                            elif isinstance(v, bytes):
-                                clean_row[k] = v.decode('utf-8', errors='replace')
-                            else:
-                                clean_row[k] = v
-                        rows.append(clean_row)
+                    rows = [cls._serialize_row(r) for r in records]
                 else:
                     schema_info = cls.get_table_schema(safe_name)
                     columns = [c['name'] for c in schema_info['columns']]
@@ -852,12 +1140,12 @@ class PracticeDbService:
             conn = _get_sqlite_demo_db()
             cursor = conn.cursor()
             try:
-                cursor.execute(f"SELECT COUNT(*) AS cnt FROM {safe_name};")
+                cursor.execute(f"SELECT COUNT(*) AS cnt FROM `{safe_name}`;")
                 total = cursor.fetchone()['cnt']
-                cursor.execute(f"SELECT * FROM {safe_name} LIMIT ? OFFSET ?;", (limit, offset))
+                cursor.execute(f"SELECT * FROM `{safe_name}` LIMIT ? OFFSET ?;", (limit, offset))
                 sqlite_records = cursor.fetchall()
                 if sqlite_records:
-                    columns = sqlite_records[0].keys()
+                    columns = list(sqlite_records[0].keys())
                     rows = [dict(r) for r in sqlite_records]
                 else:
                     schema_info = cls.get_table_schema(safe_name)
@@ -877,8 +1165,8 @@ class PracticeDbService:
     @classmethod
     def execute_sql_query(cls, sql_query: str, execution_mode: str = 'auto', customer_id: Optional[int] = None) -> Dict[str, Any]:
         """
-        Executes single or multi-statement SQL queries with strict safety validation,
-        performance timing, and dual MySQL/SQLite compatibility.
+        Executes single or multi-statement SQL queries (including Views, Triggers, SHOW, DESCRIBE)
+        with strict safety validation, performance timing, and dual MySQL/SQLite compatibility.
         """
         # 1. Safety validation
         is_valid, err_msg = SqlSafetyService.validate_query(sql_query, execution_mode)
@@ -897,12 +1185,14 @@ class PracticeDbService:
         start_time = time.perf_counter()
         statements = SqlSafetyService.split_statements(SqlSafetyService.strip_sql_comments(sql_query))
 
-        columns = []
-        rows = []
+        columns: List[str] = []
+        rows: List[Dict[str, Any]] = []
         affected = 0
         error_note = None
         executed_statements = 0
         last_stmt_type = 'SELECT'
+        last_ddl_info = ('', '')
+        result_verbs = {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'PRAGMA'}
 
         # Check if MySQL is available
         mysql_available = False
@@ -917,31 +1207,24 @@ class PracticeDbService:
                     cursor.execute(safe_stmt)
                     executed_statements += 1
 
-                    if stmt_type in {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN'}:
+                    if stmt_type in result_verbs:
                         results = cursor.fetchall()
                         if results:
                             columns = list(results[0].keys())
+                            rows = [cls._serialize_row(r) for r in results]
+                        else:
+                            columns = []
                             rows = []
-                            for r in results:
-                                clean_row = {}
-                                for k, v in r.items():
-                                    if isinstance(v, (datetime, time)):
-                                        clean_row[k] = str(v)
-                                    elif isinstance(v, bytes):
-                                        clean_row[k] = v.decode('utf-8', errors='replace')
-                                    else:
-                                        clean_row[k] = v
-                                rows.append(clean_row)
                     else:
                         affected += cursor.rowcount if hasattr(cursor, 'rowcount') and cursor.rowcount > 0 else 1
 
-                    # Register user table if created
-                    if stmt_type == 'CREATE':
-                        for tbl in SqlSafetyService.extract_table_names(stmt):
-                            SqlSafetyService.register_user_table(tbl)
-                    elif stmt_type == 'DROP':
-                        for tbl in SqlSafetyService.extract_table_names(stmt):
-                            SqlSafetyService.unregister_user_table(tbl)
+                    if stmt_type in {'CREATE', 'DROP'}:
+                        obj_type, obj_name = SqlSafetyService.get_ddl_target(stmt)
+                        last_ddl_info = (obj_type, obj_name)
+                        if stmt_type == 'CREATE' and obj_type == 'TABLE' and obj_name:
+                            SqlSafetyService.register_user_table(obj_name)
+                        elif stmt_type == 'DROP' and obj_type == 'TABLE' and obj_name:
+                            SqlSafetyService.unregister_user_table(obj_name)
         except Exception as my_err:
             if mysql_available:
                 error_note = str(my_err)
@@ -958,15 +1241,17 @@ class PracticeDbService:
                     stmt_type = SqlSafetyService.get_statement_type(stmt)
                     last_stmt_type = stmt_type
                     safe_stmt = SqlSafetyService.apply_safety_limit(stmt) if stmt_type == 'SELECT' else stmt
-                    clean_sqlite_sql = clean_mysql_for_sqlite(safe_stmt)
+                    sqlite_stmts, effective_type = _prepare_sqlite_statements(safe_stmt)
 
-                    cursor.execute(clean_sqlite_sql)
+                    for sq_stmt in sqlite_stmts:
+                        cursor.execute(sq_stmt)
+
                     executed_statements += 1
 
-                    if stmt_type in {'SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN'}:
+                    if stmt_type in result_verbs or effective_type in result_verbs:
                         sqlite_results = cursor.fetchall()
                         if sqlite_results:
-                            columns = sqlite_results[0].keys()
+                            columns = list(sqlite_results[0].keys())
                             rows = [dict(r) for r in sqlite_results]
                         else:
                             columns = []
@@ -974,13 +1259,13 @@ class PracticeDbService:
                     else:
                         affected += cursor.rowcount if cursor.rowcount > 0 else 1
 
-                    # Register user table if created
-                    if stmt_type == 'CREATE':
-                        for tbl in SqlSafetyService.extract_table_names(stmt):
-                            SqlSafetyService.register_user_table(tbl)
-                    elif stmt_type == 'DROP':
-                        for tbl in SqlSafetyService.extract_table_names(stmt):
-                            SqlSafetyService.unregister_user_table(tbl)
+                    if stmt_type in {'CREATE', 'DROP'}:
+                        obj_type, obj_name = SqlSafetyService.get_ddl_target(stmt)
+                        last_ddl_info = (obj_type, obj_name)
+                        if stmt_type == 'CREATE' and obj_type == 'TABLE' and obj_name:
+                            SqlSafetyService.register_user_table(obj_name)
+                        elif stmt_type == 'DROP' and obj_type == 'TABLE' and obj_name:
+                            SqlSafetyService.unregister_user_table(obj_name)
 
                 conn.commit()
             except Exception as sql_err:
@@ -1001,19 +1286,21 @@ class PracticeDbService:
                 'duration_ms': duration_ms
             }
 
-        summary_msg = ""
+        obj_type, obj_name = last_ddl_info
         if len(statements) > 1:
             summary_msg = f"Executed {executed_statements} batch statement(s) successfully in {duration_ms} ms."
-            if last_stmt_type == 'SELECT':
-                summary_msg += f" Final SELECT returned {len(rows)} row(s)."
-        elif last_stmt_type == 'SELECT':
+            if last_stmt_type in result_verbs:
+                summary_msg += f" Final query returned {len(rows)} row(s)."
+        elif last_stmt_type in result_verbs:
             summary_msg = f"Query executed successfully in {duration_ms} ms. Returned {len(rows)} row(s)."
         elif last_stmt_type == 'CREATE':
-            created_tables = SqlSafetyService.extract_table_names(sql_query)
-            t_str = f" '{created_tables[0]}'" if created_tables else ""
-            summary_msg = f"Table{t_str} successfully created and registered in Database Lab in {duration_ms} ms."
+            label = obj_type.title() if obj_type else 'Object'
+            name_str = f" '{obj_name}'" if obj_name else ""
+            summary_msg = f"{label}{name_str} successfully created and registered in Database Lab in {duration_ms} ms."
         elif last_stmt_type == 'DROP':
-            summary_msg = f"Table successfully dropped from Database Lab in {duration_ms} ms."
+            label = obj_type.title() if obj_type else 'Object'
+            name_str = f" '{obj_name}'" if obj_name else ""
+            summary_msg = f"{label}{name_str} successfully dropped from Database Lab in {duration_ms} ms."
         else:
             summary_msg = f"Operation successful. Affected {affected} row(s) in {duration_ms} ms."
 

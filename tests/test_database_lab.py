@@ -300,6 +300,139 @@ class TestDatabaseLab(unittest.TestCase):
         c_data = clear_res.get_json()
         self.assertEqual(c_data['status'], 'success')
 
+    # ==========================================
+    # 7. Views & Triggers Support Tests
+    # ==========================================
+
+    def test_23_practice_queries_includes_views_and_triggers(self):
+        self.login_admin()
+        res = self.client.get('/database-lab/practice-queries')
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+        self.assertIn('Database Views', html)
+        self.assertIn('Database Triggers', html)
+        self.assertIn('vw_dept_salary_summary', html)
+        self.assertIn('trg_practice_emp_insert', html)
+
+    def test_24_create_or_replace_view_on_practice_and_core_tables(self):
+        self.login_admin()
+        # Create View on practice tables
+        res = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': """
+                CREATE OR REPLACE VIEW vw_test_emp_dept AS
+                SELECT e.emp_id, e.first_name, e.salary, d.dept_name
+                FROM practice_employees e
+                JOIN practice_departments d ON e.dept_id = d.dept_id;
+                SELECT * FROM vw_test_emp_dept ORDER BY emp_id ASC;
+            """,
+            'mode': 'auto'
+        })
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertEqual(data['status'], 'success')
+        self.assertGreater(data['row_count'], 0)
+        self.assertIn('dept_name', data['columns'])
+
+        # Create read-only View on core tables (products + categories)
+        core_view_res = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': """
+                CREATE OR REPLACE VIEW vw_test_catalog AS
+                SELECT p.product_id, p.title, c.name AS category_name, p.current_price
+                FROM products p
+                JOIN categories c ON p.category_id = c.category_id;
+                SELECT * FROM vw_test_catalog LIMIT 3;
+            """,
+            'mode': 'auto'
+        })
+        self.assertEqual(core_view_res.status_code, 200)
+        core_data = core_view_res.get_json()
+        self.assertEqual(core_data['status'], 'success')
+        self.assertEqual(core_data['row_count'], 3)
+
+        # Clean up views
+        drop_res = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': "DROP VIEW IF EXISTS vw_test_emp_dept; DROP VIEW IF EXISTS vw_test_catalog;",
+            'mode': 'auto'
+        })
+        self.assertEqual(drop_res.get_json()['status'], 'success')
+
+    def test_25_triggers_with_delimiter_and_begin_end_work_end_to_end(self):
+        self.login_admin()
+        # Test AFTER INSERT trigger + AFTER UPDATE trigger with DELIMITER $$ & IF ... THEN ... END IF
+        res = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': """
+                DELIMITER $$
+                DROP TRIGGER IF EXISTS trg_test_emp_audit$$
+                CREATE TRIGGER trg_test_emp_audit
+                AFTER INSERT ON practice_employees
+                FOR EACH ROW
+                BEGIN
+                    IF NEW.salary > 50000 THEN
+                        INSERT INTO practice_audit_log (table_name, action_type, record_ref, details, logged_at)
+                        VALUES ('practice_employees', 'TEST_HIRE', NEW.email, CONCAT(NEW.first_name, ' ', NEW.last_name), NOW());
+                    END IF;
+                END$$
+                DELIMITER ;
+
+                DELETE FROM practice_employees WHERE email = 'trigger.test@college.edu';
+                INSERT INTO practice_employees (first_name, last_name, email, hire_date, salary, dept_id)
+                VALUES ('Trigger', 'Tester', 'trigger.test@college.edu', '2026-03-01', 85000.00, 1);
+
+                SELECT * FROM practice_audit_log WHERE action_type = 'TEST_HIRE' AND record_ref = 'trigger.test@college.edu';
+            """,
+            'mode': 'auto'
+        })
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertEqual(data['status'], 'success', f"Trigger execution failed: {data}")
+        self.assertGreaterEqual(data['row_count'], 1)
+
+        # Clean up test trigger & test row
+        self.client.post('/database-lab/api/execute-sql', json={
+            'sql': "DROP TRIGGER IF EXISTS trg_test_emp_audit; DELETE FROM practice_employees WHERE email = 'trigger.test@college.edu';",
+            'mode': 'auto'
+        })
+
+    def test_26_triggers_cannot_attach_to_or_modify_core_tables(self):
+        self.login_admin()
+        res1 = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': "CREATE TRIGGER trg_bad_attach AFTER INSERT ON products FOR EACH ROW BEGIN INSERT INTO practice_audit_log (table_name, action_type) VALUES ('products', 'BAD'); END;",
+            'mode': 'auto'
+        })
+        self.assertEqual(res1.get_json()['status'], 'error')
+        self.assertIn('protected core table', res1.get_json()['message'].lower())
+
+        res2 = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': "CREATE TRIGGER trg_bad_write AFTER INSERT ON practice_employees FOR EACH ROW BEGIN UPDATE products SET current_price = 1 WHERE product_id = 1; END;",
+            'mode': 'auto'
+        })
+        self.assertEqual(res2.get_json()['status'], 'error')
+        self.assertIn('protected core table', res2.get_json()['message'].lower())
+
+    def test_27_show_views_and_show_triggers_commands(self):
+        self.login_admin()
+        res_views = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': "SHOW FULL TABLES WHERE Table_type = 'VIEW';",
+            'mode': 'read_only'
+        })
+        self.assertEqual(res_views.status_code, 200)
+        self.assertEqual(res_views.get_json()['status'], 'success')
+        self.assertGreater(res_views.get_json()['row_count'], 0)
+
+        res_triggers = self.client.post('/database-lab/api/execute-sql', json={
+            'sql': "SHOW TRIGGERS;",
+            'mode': 'read_only'
+        })
+        self.assertEqual(res_triggers.status_code, 200)
+        self.assertEqual(res_triggers.get_json()['status'], 'success')
+        self.assertGreater(res_triggers.get_json()['row_count'], 0)
+
+        # Explorer also lists Views
+        exp_res = self.client.get('/database-lab/explorer?table=vw_dept_salary_summary')
+        self.assertEqual(exp_res.status_code, 200)
+        self.assertIn(b'Database Views', exp_res.data)
+        self.assertIn(b'SQL View', exp_res.data)
+
 
 if __name__ == '__main__':
     unittest.main()

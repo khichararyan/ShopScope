@@ -48,7 +48,7 @@
         <i class="fa-solid fa-flask"></i> Practice Tables (Curriculum)
       </div>
       <div class="d-flex flex-column gap-1">
-        {% for t in tables if t.is_practice and not t.is_custom %}
+        {% for t in tables if t.is_practice and not t.is_custom and not t.get('is_view') %}
         <a href="{{ url_for('db_lab.explorer', table=t.table_name) }}" 
            class="d-flex justify-content-between align-items-center p-2 rounded text-decoration-none {% if selected_table == t.table_name %}bg-primary text-white{% else %}text-main hover-bg{% endif %}"
            style="font-size: 0.85rem; border-radius: var(--radius-sm); transition: var(--transition);">
@@ -63,7 +63,31 @@
       </div>
     </div>
 
-    <!-- 3. Core Tables Group (ShopScope Production) -->
+    <!-- 3. Database Views Group -->
+    {% set db_views = tables|selectattr('is_view', 'defined')|selectattr('is_view', 'equalto', true)|list %}
+    {% if db_views %}
+    <div class="mb-3">
+      <div style="font-size: 0.75rem; font-weight: 700; color: #d97706; text-transform: uppercase; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.35rem;">
+        <i class="fa-solid fa-eye"></i> Database Views ({{ db_views|length }})
+      </div>
+      <div class="d-flex flex-column gap-1">
+        {% for t in db_views %}
+        <a href="{{ url_for('db_lab.explorer', table=t.table_name) }}" 
+           class="d-flex justify-content-between align-items-center p-2 rounded text-decoration-none {% if selected_table == t.table_name %}bg-primary text-white{% else %}text-main hover-bg{% endif %}"
+           style="font-size: 0.85rem; border-radius: var(--radius-sm); transition: var(--transition);">
+          <span style="font-family: monospace; font-size: 0.8rem;">
+            <i class="fa-solid fa-layer-group me-1" style="opacity: 0.7;"></i> {{ t.table_name }}
+          </span>
+          <span class="badge {% if selected_table == t.table_name %}badge-light text-dark{% else %}badge-warning{% endif %}" style="font-size: 0.7rem;">
+            {{ t.row_count }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- 4. Core Tables Group (ShopScope Production) -->
     <div>
       <div style="font-size: 0.75rem; font-weight: 700; color: #7e22ce; text-transform: uppercase; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.35rem;">
         <i class="fa-solid fa-shield-halved"></i> Core Production Tables ({{ tables|selectattr('is_practice', 'false')|list|length }})
@@ -93,8 +117,8 @@
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="badge" style="background: {% if schema.is_custom %}rgba(16, 185, 129, 0.15); color: #059669;{% elif schema.is_practice %}rgba(14, 165, 233, 0.15); color: #0284c7;{% else %}rgba(126, 34, 206, 0.15); color: #7e22ce;{% endif %} font-weight: 700; font-size: 0.75rem;">
-              {% if schema.is_custom %}Custom User Entity{% elif schema.is_practice %}Practice Sandbox Entity{% else %}Protected Core Entity{% endif %}
+            <span class="badge" style="background: {% if schema.get('is_view') %}rgba(217, 119, 6, 0.15); color: #d97706;{% elif schema.is_custom %}rgba(16, 185, 129, 0.15); color: #059669;{% elif schema.is_practice %}rgba(14, 165, 233, 0.15); color: #0284c7;{% else %}rgba(126, 34, 206, 0.15); color: #7e22ce;{% endif %} font-weight: 700; font-size: 0.75rem;">
+              {% if schema.get('is_view') %}SQL View (Virtual Table){% elif schema.is_custom %}Custom User Entity{% elif schema.is_practice %}Practice Sandbox Entity{% else %}Protected Core Entity{% endif %}
             </span>
             <span class="text-muted" style="font-size: 0.8rem;">
               Total Records: <strong>{{ schema.total_rows }}</strong>
