@@ -125,8 +125,9 @@ SELECT
     c.category_id,
     c.name AS category_name,
     COUNT(DISTINCT p.product_id) AS total_products,
-    COALESCE(SUM(oi.quantity), 0) AS total_units_sold,
-    COALESCE(SUM(oi.subtotal), 0.00) AS total_revenue
+    COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.quantity ELSE 0 END), 0) AS total_units_sold,
+    COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.quantity ELSE 0 END), 0) AS units_sold,
+    COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.subtotal ELSE 0.00 END), 0.00) AS total_revenue
 FROM categories c
 LEFT JOIN products p ON c.category_id = p.category_id
 LEFT JOIN order_items oi ON p.product_id = oi.product_id

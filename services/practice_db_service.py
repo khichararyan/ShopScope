@@ -591,14 +591,19 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
         CREATE TABLE orders (
             order_id INTEGER PRIMARY KEY AUTOINCREMENT,
             customer_id INTEGER NOT NULL,
+            order_date TEXT DEFAULT CURRENT_TIMESTAMP,
             total_amount REAL NOT NULL,
-            status TEXT DEFAULT 'completed',
+            status TEXT DEFAULT 'DELIVERED',
+            shipping_address TEXT DEFAULT 'Campus Hostel Block A, Bengaluru',
+            payment_method TEXT DEFAULT 'Razorpay (UPI)',
+            payment_status TEXT DEFAULT 'PAID',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
         );
     """)
-    cursor.execute("INSERT INTO orders (order_id, customer_id, total_amount, status) VALUES (1, 2, 189990.00, 'completed');")
-    cursor.execute("INSERT INTO orders (order_id, customer_id, total_amount, status) VALUES (2, 2, 9499.00, 'processing');")
+    cursor.execute("INSERT INTO orders (order_id, customer_id, order_date, total_amount, status, created_at) VALUES (1, 2, '2026-10-15 10:30:00', 189990.00, 'DELIVERED', '2026-10-15 10:30:00');")
+    cursor.execute("INSERT INTO orders (order_id, customer_id, order_date, total_amount, status, created_at) VALUES (2, 2, '2026-11-12 14:20:00', 9499.00, 'DELIVERED', '2026-11-12 14:20:00');")
+    cursor.execute("INSERT INTO orders (order_id, customer_id, order_date, total_amount, status, created_at) VALUES (3, 3, '2026-11-24 18:05:00', 139800.00, 'SHIPPED', '2026-11-24 18:05:00');")
 
     # order_items
     cursor.execute("""
@@ -607,13 +612,16 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
             order_id INTEGER NOT NULL,
             product_id INTEGER NOT NULL,
             quantity INTEGER NOT NULL,
+            unit_price REAL NOT NULL,
+            subtotal REAL NOT NULL,
             price_at_purchase REAL NOT NULL,
             FOREIGN KEY (order_id) REFERENCES orders(order_id),
             FOREIGN KEY (product_id) REFERENCES products(product_id)
         );
     """)
-    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, price_at_purchase) VALUES (1, 1, 9, 1, 189990.00);")
-    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, price_at_purchase) VALUES (2, 2, 18, 1, 9499.00);")
+    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, unit_price, subtotal, price_at_purchase) VALUES (1, 1, 9, 1, 189990.00, 189990.00, 189990.00);")
+    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, unit_price, subtotal, price_at_purchase) VALUES (2, 2, 18, 1, 9499.00, 9499.00, 9499.00);")
+    cursor.execute("INSERT INTO order_items (order_item_id, order_id, product_id, quantity, unit_price, subtotal, price_at_purchase) VALUES (3, 3, 1, 2, 69900.00, 139800.00, 69900.00);")
 
     # cart_items
     cursor.execute("""
@@ -650,15 +658,22 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
         CREATE TABLE price_history (
             history_id INTEGER PRIMARY KEY AUTOINCREMENT,
             product_id INTEGER NOT NULL,
+            old_price REAL NOT NULL,
+            new_price REAL NOT NULL,
+            price_change REAL NOT NULL,
+            change_reason TEXT DEFAULT 'Market Adjustment',
+            changed_at TEXT DEFAULT CURRENT_TIMESTAMP,
             price REAL NOT NULL,
             recorded_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (product_id) REFERENCES products(product_id)
         );
     """)
-    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (1, 9, 199990.00);")
-    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (2, 9, 189990.00);")
-    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (3, 18, 10499.00);")
-    cursor.execute("INSERT INTO price_history (history_id, product_id, price) VALUES (4, 18, 9499.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, old_price, new_price, price_change, change_reason, price) VALUES (1, 9, 204990.00, 199990.00, -5000.00, 'Festival Offer', 199990.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, old_price, new_price, price_change, change_reason, price) VALUES (2, 9, 199990.00, 189990.00, -10000.00, 'Retailer Price Match', 189990.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, old_price, new_price, price_change, change_reason, price) VALUES (3, 18, 11499.00, 10499.00, -1000.00, 'Seasonal Drop', 10499.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, old_price, new_price, price_change, change_reason, price) VALUES (4, 18, 10499.00, 9499.00, -1000.00, 'Flash Sale', 9499.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, old_price, new_price, price_change, change_reason, price) VALUES (5, 1, 79900.00, 74900.00, -5000.00, 'Bank Discount', 74900.00);")
+    cursor.execute("INSERT INTO price_history (history_id, product_id, old_price, new_price, price_change, change_reason, price) VALUES (6, 1, 74900.00, 69900.00, -5000.00, 'Price Match', 69900.00);")
 
     # retailer_price_history
     cursor.execute("""
@@ -749,7 +764,78 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
     """)
     cursor.execute("INSERT INTO currency_cache (cache_id, currency_code, rate_to_inr) VALUES (1, 'USD', 92.35);")
 
-    # 3. Pre-seeded Analytical & Practice Views
+    # 3. Pre-seeded Analytical & Practice Views (matches database/triggers_and_views.sql)
+    cursor.execute("""
+        CREATE VIEW IF NOT EXISTS vw_category_sales AS
+        SELECT
+            c.category_id,
+            c.name AS category_name,
+            COUNT(DISTINCT p.product_id) AS total_products,
+            COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.quantity ELSE 0 END), 0) AS total_units_sold,
+            COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.quantity ELSE 0 END), 0) AS units_sold,
+            COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.subtotal ELSE 0.00 END), 0.00) AS total_revenue
+        FROM categories c
+        LEFT JOIN products p ON c.category_id = p.category_id
+        LEFT JOIN order_items oi ON p.product_id = oi.product_id
+        LEFT JOIN orders o ON oi.order_id = o.order_id AND UPPER(o.status) != 'CANCELLED'
+        GROUP BY c.category_id, c.name;
+    """)
+
+    cursor.execute("""
+        CREATE VIEW IF NOT EXISTS vw_product_analytics AS
+        SELECT
+            p.product_id,
+            p.title,
+            c.name AS category_name,
+            p.current_price,
+            p.stock_quantity,
+            p.rating_rate,
+            p.rating_count,
+            COALESCE(MIN(ph.new_price), p.current_price) AS min_historical_price,
+            COALESCE(MAX(ph.new_price), p.current_price) AS max_historical_price,
+            COUNT(DISTINCT ph.history_id) AS total_price_changes,
+            COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.quantity ELSE 0 END), 0) AS units_sold,
+            COALESCE(SUM(CASE WHEN o.order_id IS NOT NULL THEN oi.subtotal ELSE 0.00 END), 0.00) AS total_sales_revenue
+        FROM products p
+        JOIN categories c ON p.category_id = c.category_id
+        LEFT JOIN price_history ph ON p.product_id = ph.product_id
+        LEFT JOIN order_items oi ON p.product_id = oi.product_id
+        LEFT JOIN orders o ON oi.order_id = o.order_id AND UPPER(o.status) != 'CANCELLED'
+        GROUP BY p.product_id, p.title, c.name, p.current_price, p.stock_quantity, p.rating_rate, p.rating_count;
+    """)
+
+    cursor.execute("""
+        CREATE VIEW IF NOT EXISTS vw_monthly_order_trends AS
+        SELECT
+            date_format(order_date, '%Y-%m') AS order_month,
+            COUNT(order_id) AS total_orders,
+            ROUND(COALESCE(SUM(total_amount), 0.00), 2) AS total_revenue,
+            ROUND(COALESCE(AVG(total_amount), 0.00), 2) AS average_order_value
+        FROM orders
+        WHERE UPPER(status) != 'CANCELLED'
+        GROUP BY date_format(order_date, '%Y-%m')
+        ORDER BY order_month ASC;
+    """)
+
+    cursor.execute("""
+        CREATE VIEW IF NOT EXISTS vw_top_volatile_products AS
+        SELECT
+            p.product_id,
+            p.title,
+            c.name AS category_name,
+            p.current_price,
+            MIN(ph.new_price) AS lowest_price,
+            MAX(ph.new_price) AS highest_price,
+            ROUND(MAX(ph.new_price) - MIN(ph.new_price), 2) AS price_spread,
+            COUNT(ph.history_id) AS price_adjustments_count
+        FROM products p
+        JOIN categories c ON p.category_id = c.category_id
+        JOIN price_history ph ON p.product_id = ph.product_id
+        GROUP BY p.product_id, p.title, c.name, p.current_price
+        HAVING COUNT(ph.history_id) > 1
+        ORDER BY price_spread DESC;
+    """)
+
     cursor.execute("""
         CREATE VIEW IF NOT EXISTS vw_dept_salary_summary AS
         SELECT
@@ -781,7 +867,7 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
         JOIN categories c ON p.category_id = c.category_id;
     """)
 
-    # 4. Pre-seeded Practice Trigger (Logs salary revisions automatically)
+    # 4. Pre-seeded Practice & Application Triggers
     cursor.execute("""
         CREATE TRIGGER IF NOT EXISTS trg_practice_emp_salary_audit
         AFTER UPDATE ON practice_employees
@@ -796,6 +882,40 @@ def _get_sqlite_demo_db() -> sqlite3.Connection:
                 NEW.first_name || ' ' || NEW.last_name || ': ' || OLD.salary || ' -> ' || NEW.salary,
                 now()
             );
+        END;
+    """)
+
+    cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_after_product_price_update
+        AFTER UPDATE ON products
+        FOR EACH ROW
+        WHEN (OLD.current_price != NEW.current_price)
+        BEGIN
+            INSERT INTO price_history (product_id, old_price, new_price, price_change, change_reason, changed_at, price)
+            VALUES (NEW.product_id, OLD.current_price, NEW.current_price, ROUND(NEW.current_price - OLD.current_price, 2), 'Trigger Audit Log', now(), NEW.current_price);
+        END;
+    """)
+
+    cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_after_order_item_insert
+        AFTER INSERT ON order_items
+        FOR EACH ROW
+        BEGIN
+            UPDATE products
+            SET stock_quantity = MAX(0, stock_quantity - NEW.quantity)
+            WHERE product_id = NEW.product_id;
+        END;
+    """)
+
+    cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS trg_after_review_insert
+        AFTER INSERT ON reviews
+        FOR EACH ROW
+        BEGIN
+            UPDATE products
+            SET rating_rate = (SELECT ROUND(AVG(rating), 2) FROM reviews WHERE product_id = NEW.product_id),
+                rating_count = (SELECT COUNT(*) FROM reviews WHERE product_id = NEW.product_id)
+            WHERE product_id = NEW.product_id;
         END;
     """)
 

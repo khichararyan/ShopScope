@@ -433,6 +433,22 @@ class TestDatabaseLab(unittest.TestCase):
         self.assertIn(b'Database Views', exp_res.data)
         self.assertIn(b'SQL View', exp_res.data)
 
+    def test_28_preseeded_analytical_views_queryable(self):
+        self.login_admin()
+        queries = [
+            "SELECT category_name, total_products, units_sold, total_revenue FROM vw_category_sales ORDER BY total_revenue DESC;",
+            "SELECT category_name, total_products, total_units_sold, total_revenue FROM vw_category_sales ORDER BY total_revenue DESC;",
+            "SELECT product_id, title, category_name, min_historical_price, max_historical_price, units_sold FROM vw_product_analytics LIMIT 5;",
+            "SELECT order_month, total_orders, total_revenue, average_order_value FROM vw_monthly_order_trends ORDER BY order_month ASC;",
+            "SELECT product_id, title, lowest_price, highest_price, price_spread FROM vw_top_volatile_products ORDER BY price_spread DESC;"
+        ]
+        for q in queries:
+            res = self.client.post('/database-lab/api/execute-sql', json={'sql': q, 'mode': 'read_only'})
+            self.assertEqual(res.status_code, 200)
+            data = res.get_json()
+            self.assertEqual(data['status'], 'success', f"Query failed: {q} -> {data}")
+            self.assertGreater(data['row_count'], 0, f"Expected rows for: {q}")
+
 
 if __name__ == '__main__':
     unittest.main()

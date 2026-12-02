@@ -416,6 +416,18 @@ def practice_queries():
                 },
                 {
                     'id': 'q15',
+                    'title': 'Query Category Sales Analytical View (vw_category_sales)',
+                    'sql': "SELECT category_name, total_products, units_sold, total_revenue\nFROM vw_category_sales\nORDER BY total_revenue DESC;",
+                    'explanation': 'Queries the pre-built ShopScope analytical View vw_category_sales to summarize product counts, units sold, and revenue by category.'
+                },
+                {
+                    'id': 'q15b',
+                    'title': 'Query Top Volatile Products & Product Analytics Views',
+                    'sql': "SELECT product_id, title, category_name, current_price, lowest_price, highest_price, price_spread\nFROM vw_top_volatile_products\nORDER BY price_spread DESC;",
+                    'explanation': 'Queries vw_top_volatile_products to isolate products with the widest historical price swings.'
+                },
+                {
+                    'id': 'q15c',
                     'title': 'Create & Query Core Product Price Overview View',
                     'sql': "CREATE OR REPLACE VIEW vw_product_price_overview AS\nSELECT p.product_id, p.title, c.name AS category_name,\n       p.current_price, p.rating_rate, p.stock_quantity\nFROM products p\nINNER JOIN categories c ON p.category_id = c.category_id;\n\nSELECT * FROM vw_product_price_overview ORDER BY rating_rate DESC LIMIT 10;",
                     'explanation': 'Demonstrates creating a safe read-only analytical View over core ShopScope tables (products + categories).'
