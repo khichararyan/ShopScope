@@ -427,6 +427,9 @@
 <script id="shopscopeInitialChart" type="application/json">
   {{ initial_chart | tojson if initial_chart else '{}' }}
 </script>
+<script id="shopscopeInitialCorrelations" type="application/json">
+  {{ initial_correlations | tojson if initial_correlations else '{}' }}
+</script>
 <script>
   window.ShopScopeNeedsRestore = {{ 'true' if needs_restore else 'false' }};
 </script>
@@ -450,6 +453,22 @@ document.addEventListener('DOMContentLoaded', () => {
     metricHeader.textContent = `${aggFunc.toUpperCase()} of ${valCol}`;
     tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding: 1.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Calculating...</td></tr>';
 
+    let payloadExtra = {};
+    const rawCsvContent = sessionStorage.getItem('shopscope_active_csv_content') || '';
+    if (rawCsvContent) {
+      payloadExtra = {
+        csv_content: rawCsvContent,
+        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
+      };
+    } else {
+      const rawBundle = sessionStorage.getItem('shopscope_stream_bundle');
+      if (rawBundle) {
+        try {
+          payloadExtra = { stream_bundle: JSON.parse(rawBundle) };
+        } catch (e) {}
+      }
+    }
+
     fetch('/csv-analytics/api/groupby', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -457,8 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
         group_by: groupCol,
         value: valCol,
         agg_func: aggFunc,
-        csv_content: sessionStorage.getItem('shopscope_active_csv_content') || '',
-        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
+        ...payloadExtra
       })
     })
       .then(res => res.json())

@@ -69,20 +69,39 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchDatasetSchema();
   }
 
-  /**
-   * Restores active CSV from sessionStorage if serverless container was restarted
-   */
-  async function checkAndRestoreDataset() {
+  function getSessionRestorePayload() {
     const rawContent = sessionStorage.getItem('shopscope_active_csv_content');
     const origName = sessionStorage.getItem('shopscope_active_csv_name') || 'dataset.csv';
+    if (rawContent) {
+      return { csv_content: rawContent, original_name: origName };
+    }
+    const rawBundle = sessionStorage.getItem('shopscope_stream_bundle');
+    if (rawBundle) {
+      try {
+        return { stream_bundle: JSON.parse(rawBundle), original_name: origName };
+      } catch (e) {}
+    }
+    return {};
+  }
+
+  function hasClientBackup() {
+    return !!(sessionStorage.getItem('shopscope_active_csv_content') || sessionStorage.getItem('shopscope_stream_bundle'));
+  }
+
+  /**
+   * Restores active CSV (or streaming bundle) from sessionStorage if serverless container was restarted
+   */
+  async function checkAndRestoreDataset() {
+    const payload = getSessionRestorePayload();
+    const origName = payload.original_name || 'dataset.csv';
     const banner = document.getElementById('restoreDatasetBanner');
 
-    if (rawContent && (window.ShopScopeNeedsRestore || banner)) {
+    if ((payload.csv_content || payload.stream_bundle) && (window.ShopScopeNeedsRestore || banner)) {
       try {
         const res = await fetch('/csv-analytics/api/restore-csv', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ csv_content: rawContent, original_name: origName })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (data.success) {
@@ -101,14 +120,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function restoreSessionOnServer() {
-    const rawContent = sessionStorage.getItem('shopscope_active_csv_content');
-    const origName = sessionStorage.getItem('shopscope_active_csv_name') || 'dataset.csv';
-    if (!rawContent) return false;
+    const payload = getSessionRestorePayload();
+    if (!payload.csv_content && !payload.stream_bundle) return false;
     try {
       const res = await fetch('/csv-analytics/api/restore-csv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csv_content: rawContent, original_name: origName })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       return !!data.success;
@@ -141,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/csv-analytics/api/kpis')
       .then(res => res.json())
       .then(async data => {
-        if (!data.success && sessionStorage.getItem('shopscope_active_csv_content')) {
+        if (!data.success && hasClientBackup()) {
           await restoreSessionOnServer();
           const retryRes = await fetch('/csv-analytics/api/kpis');
           data = await retryRes.json();
@@ -180,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/csv-analytics/api/insights')
       .then(res => res.json())
       .then(async data => {
-        if (!data.success && sessionStorage.getItem('shopscope_active_csv_content')) {
+        if (!data.success && hasClientBackup()) {
           await restoreSessionOnServer();
           const retryRes = await fetch('/csv-analytics/api/insights');
           data = await retryRes.json();
@@ -220,7 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/csv-analytics/session-dataset')
       .then(res => res.json())
       .then(async data => {
-        if (!data.success && sessionStorage.getItem('shopscope_active_csv_content')) {
+        if (!data.success && hasClientBackup()) {
           await restoreSessionOnServer();
           const retryRes = await fetch('/csv-analytics/session-dataset');
           data = await retryRes.json();
@@ -362,8 +380,7 @@ document.addEventListener('DOMContentLoaded', () => {
         metric: metric,
         agg_func: aggFunc,
         secondary_metric: secondaryMetric,
-        csv_content: sessionStorage.getItem('shopscope_active_csv_content') || '',
-        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
+        ...getSessionRestorePayload()
       })
     })
       .then(res => res.json())
@@ -454,8 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         column: specificCol,
-        csv_content: sessionStorage.getItem('shopscope_active_csv_content') || '',
-        original_name: sessionStorage.getItem('shopscope_active_csv_name') || ''
+        ...getSessionRestorePayload()
       })
     })
       .then(res => res.json())
@@ -464,7 +480,12 @@ document.addEventListener('DOMContentLoaded', () => {
           if (data.stats) {
             container.innerHTML = renderSingleStatCard(data.stats);
           } else if (data.stats_list && data.stats_list.length > 0) {
-            container.innerHTML = data.stats_list.map(s => renderSingleStatCard(s)).join('');
+            const totalCards = data.stats_list.length;
+            const visibleCards = totalCards > 30 ? data.stats_list.slice(0, 30) : data.stats_list;
+            const noteBanner = totalCards > 30
+              ? `<div class="alert-box alert-info" style="margin-bottom: 1rem;"><i class="fa-solid fa-layer-group"></i> Showing detailed outlier breakdown cards for top <strong>30</strong> of <strong>${totalCards}</strong> numeric attributes. Use the dropdown above to inspect any specific column individually.</div>`
+              : '';
+            container.innerHTML = noteBanner + visibleCards.map(s => renderSingleStatCard(s)).join('');
           } else {
             container.innerHTML = '<div style="text-align:center; padding: 2.5rem; color: var(--text-muted);"><i class="fa-solid fa-circle-info"></i> No numerical statistics found for this selection.</div>';
           }
@@ -541,6 +562,79 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
+  function renderCorrelationMatrixData(corrContainer, cData) {
+    if (!cData || !cData.columns || cData.columns.length < 2) {
+      corrContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 2rem;">Requires at least two numerical attributes for correlation matrix.</div>`;
+      return;
+    }
+
+    const columns = cData.columns;
+    const matrix = cData.matrix || [];
+    const topCorrelations = cData.top_correlations || [];
+    const totalNumCols = cData.total_numeric_columns || columns.length;
+
+    const scopeNotice = totalNumCols > columns.length
+      ? `<div class="alert-box alert-info" style="margin-bottom: 1rem;"><i class="fa-solid fa-circle-nodes"></i> Analyzed all <strong>${totalNumCols}</strong> numerical attributes. Displaying the correlation heatmap for the top <strong>${columns.length}</strong> strongest-correlated focal columns, plus global pair rankings below.</div>`
+      : '';
+
+    let tableHtml = `
+      ${scopeNotice}
+      <div class="data-preview-table-container" style="margin-bottom: 1.5rem;">
+        <table class="data-preview-table">
+          <thead>
+            <tr>
+              <th>Attribute</th>
+              ${columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${columns.map((c, i) => `
+              <tr>
+                <td style="font-weight: 700; background: var(--bg-body);">${escapeHtml(c)}</td>
+                ${(matrix[i] || []).map(val => {
+                  const numVal = Number(val) || 0;
+                  let bg = 'transparent';
+                  if (numVal > 0.5 && numVal < 0.9999) bg = 'rgba(16, 185, 129, 0.22)';
+                  else if (numVal > 0.25 && numVal < 0.9999) bg = 'rgba(79, 70, 229, 0.14)';
+                  else if (numVal < -0.5) bg = 'rgba(239, 68, 68, 0.22)';
+                  else if (numVal < -0.25) bg = 'rgba(239, 68, 68, 0.12)';
+                  return `<td style="background: ${bg}; font-weight: ${Math.abs(numVal - 1) < 1e-4 ? '700' : 'normal'}; text-align: center;">${numVal.toFixed(2)}</td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    let pairsHtml = '';
+    if (topCorrelations.length > 0) {
+      pairsHtml = `
+        <h4 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main);">
+          <i class="fa-solid fa-ranking-star"></i> Strongest Numerical Relationships
+        </h4>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.85rem;">
+          ${topCorrelations.map(p => {
+            const relLabel = p.relationship || ([p.strength, p.direction].filter(Boolean).join(' ') + ' Correlation');
+            return `
+              <div style="background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                  <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-main);">${escapeHtml(p.col1)} &bull; ${escapeHtml(p.col2)}</div>
+                  <div style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(relLabel)}</div>
+                </div>
+                <span class="badge ${p.correlation >= 0 ? 'col-badge-num' : 'col-badge-cat'}" style="font-size: 0.9rem; font-weight: 700;">
+                  r = ${Number(p.correlation).toFixed(3)}
+                </span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    corrContainer.innerHTML = tableHtml + pairsHtml;
+  }
+
   /**
    * Loads Correlation Matrix
    */
@@ -548,63 +642,45 @@ document.addEventListener('DOMContentLoaded', () => {
     const corrContainer = document.getElementById('correlationContainer');
     if (!corrContainer) return;
 
-    fetch('/csv-analytics/api/correlations')
+    const initialCorrEl = document.getElementById('shopscopeInitialCorrelations');
+    if (initialCorrEl) {
+      try {
+        const embedded = JSON.parse(initialCorrEl.textContent);
+        if (embedded && embedded.columns && embedded.columns.length >= 2) {
+          renderCorrelationMatrixData(corrContainer, embedded);
+          return;
+        }
+      } catch (e) {
+        console.warn('Could not parse embedded correlations:', e);
+      }
+    }
+
+    fetch('/csv-analytics/api/correlations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(getSessionRestorePayload())
+    })
       .then(res => res.json())
-      .then(data => {
-        if (data.success && data.data && data.data.columns.length > 0) {
-          const { columns, matrix, top_correlations } = data.data;
-
-          let tableHtml = `
-            <div class="data-preview-table-container" style="margin-bottom: 1.5rem;">
-              <table class="data-preview-table">
-                <thead>
-                  <tr>
-                    <th>Attribute</th>
-                    ${columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}
-                  </tr>
-                </thead>
-                <tbody>
-                  ${columns.map((c, i) => `
-                    <tr>
-                      <td style="font-weight: 700; background: var(--bg-body);">${escapeHtml(c)}</td>
-                      ${matrix[i].map(val => {
-                        let bg = 'transparent';
-                        if (val > 0.5) bg = 'rgba(79, 70, 229, 0.18)';
-                        else if (val < -0.5) bg = 'rgba(239, 68, 68, 0.18)';
-                        return `<td style="background: ${bg}; font-weight: ${val === 1 ? '700' : 'normal'}; text-align: center;">${val}</td>`;
-                      }).join('')}
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          `;
-
-          let pairsHtml = `
-            <h4 style="font-size: 1rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main);">
-              <i class="fa-solid fa-ranking-star"></i> Strongest Numerical Relationships
-            </h4>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.85rem;">
-              ${top_correlations.map(p => `
-                <div style="background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between;">
-                  <div>
-                    <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-main);">${escapeHtml(p.col1)} &bull; ${escapeHtml(p.col2)}</div>
-                    <div style="font-size: 0.78rem; color: var(--text-muted);">${p.relationship}</div>
-                  </div>
-                  <span class="badge ${p.correlation > 0 ? 'col-badge-num' : 'col-badge-cat'}" style="font-size: 0.9rem; font-weight: 700;">
-                    r = ${p.correlation}
-                  </span>
-                </div>
-              `).join('')}
-            </div>
-          `;
-
-          corrContainer.innerHTML = tableHtml + pairsHtml;
+      .then(async data => {
+        if (!data.success && hasClientBackup()) {
+          await restoreSessionOnServer();
+          const retryRes = await fetch('/csv-analytics/api/correlations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(getSessionRestorePayload())
+          });
+          data = await retryRes.json();
+        }
+        if (data.success && data.data && data.data.columns && data.data.columns.length >= 2) {
+          renderCorrelationMatrixData(corrContainer, data.data);
         } else {
-          corrContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 2rem;">Requires at least two numerical attributes for correlation matrix.</div>`;
+          corrContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 2rem;">${escapeHtml((data && data.error) || 'Requires at least two numerical attributes for correlation matrix.')}</div>`;
         }
       })
-      .catch(err => console.error('Correlation error:', err));
+      .catch(err => {
+        console.error('Correlation error:', err);
+        corrContainer.innerHTML = `<div style="text-align: center; color: var(--danger); padding: 2rem;"><i class="fa-solid fa-triangle-exclamation"></i> Failed to compute correlation matrix. Please refresh or re-upload the CSV dataset.</div>`;
+      });
   }
 
   /**

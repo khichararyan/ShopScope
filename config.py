@@ -16,7 +16,7 @@ class Config:
         UPLOAD_FOLDER = os.path.join('/tmp', 'shopscope_uploads')
     else:
         UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB max upload size
+    MAX_CONTENT_LENGTH = 2 * 1024 * 1024 * 1024  # 2 GB max upload (chunked uploads use 2 MB chunks)
     ALLOWED_EXTENSIONS = {'csv'}
     EXCHANGE_API_URL = os.getenv('EXCHANGE_API_URL', 'https://open.er-api.com/v6/latest/USD')
     

@@ -153,12 +153,18 @@ class CSVDetector:
             except Exception as e:
                 raise ValueError(f"Could not parse CSV file: {e}")
 
-        # Clean column names (strip BOM, surrounding quotes, and leading/trailing whitespace)
+        # Clean & deduplicate column names (strip BOM, quotes, whitespace; ensure uniqueness)
+        seen_cols = {}
         clean_cols = []
         for i, col in enumerate(df.columns):
             c_str = str(col).replace('\ufeff', '').strip().strip('"').strip("'")
-            if not c_str:
-                c_str = f"Unnamed_{i+1}"
+            if not c_str or c_str.lower().startswith('unnamed:'):
+                c_str = f"Column_{i+1}"
+            if c_str in seen_cols:
+                seen_cols[c_str] += 1
+                c_str = f"{c_str}_{seen_cols[c_str]}"
+            else:
+                seen_cols[c_str] = 1
             clean_cols.append(c_str)
         df.columns = clean_cols
 
@@ -167,7 +173,7 @@ class CSVDetector:
         if len(df) == 0:
             raise ValueError("The uploaded dataset contains headers but has no data rows.")
 
-        # Intelligent Numeric Coercion:
+        # Intelligent Numeric Coercion (sample-first to stay O(1) on non-numeric text columns):
         # Detect numbers formatted with currency signs ($ ₹ € £ ¥ Rs. INR), commas (1,250), percentages (15%), or accounting parens
         for col in df.columns:
             series = df[col]
@@ -178,18 +184,16 @@ class CSVDetector:
             if len(non_null) == 0:
                 continue
 
-            str_vals = non_null.astype(str).str.strip()
-            # Clean common currency prefixes, suffixes, commas, percentages, and whitespace
-            cleaned = str_vals.str.replace(r'[$€£¥₹]', '', regex=True)
+            sample_vals = non_null.head(2000).astype(str).str.strip()
+            cleaned = sample_vals.str.replace(r'[$€£¥₹]', '', regex=True)
             cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
             cleaned = cleaned.str.replace(r'[,\s%]', '', regex=True)
-            # Accounting parentheses for negative numbers e.g. (123.45) -> -123.45
             cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
 
             coerced = pd.to_numeric(cleaned, errors='coerce')
-            valid_ratio = coerced.notnull().sum() / len(non_null)
+            valid_ratio = coerced.notnull().sum() / len(sample_vals)
 
-            # If >= 70% of non-null values parse cleanly as numbers, coerce the entire column
+            # If >= 70% of non-null sampled values parse cleanly as numbers, coerce the entire column
             if valid_ratio >= 0.70:
                 full_str = df[col].astype(str).str.strip()
                 full_cleaned = full_str.str.replace(r'[$€£¥₹]', '', regex=True)
@@ -206,6 +210,8 @@ class CSVDetector:
         Determines semantic column type: 'identifier', 'datetime', 'numerical', 'categorical', or 'text'.
         """
         series = df[col_name]
+        if isinstance(series, pd.DataFrame):
+            series = series.iloc[:, 0]
         col_lower = str(col_name).lower()
         non_null = series.dropna()
         total_valid = len(non_null)
@@ -213,10 +219,14 @@ class CSVDetector:
         if total_valid == 0:
             return 'empty'
 
+        # Use representative sample for large columns to keep classification sub-millisecond
+        eval_series = non_null.head(5000) if total_valid > 5000 else non_null
+        eval_len = len(eval_series)
+
         # 1. Identifier check: name contains id/code/uuid and high uniqueness
         is_id_name = any(re.search(rf'\b{term}\b', col_lower) or col_lower.endswith(f'_{term}') or col_lower.endswith(term) for term in ['id', 'uuid', 'code', 'record', 'key', 'no', 'num'])
-        unique_count = non_null.nunique()
-        unique_ratio = unique_count / total_valid if total_valid > 0 else 0
+        unique_count = eval_series.nunique()
+        unique_ratio = unique_count / eval_len if eval_len > 0 else 0
 
         if is_id_name and unique_ratio > 0.8:
             return 'identifier'
@@ -226,19 +236,15 @@ class CSVDetector:
             return 'datetime'
             
         if series.dtype == 'object' or isinstance(series.dtype, pd.StringDtype):
-            # Check if name sounds like a date
-            is_date_name = any(k in col_lower for k in ['date', 'time', 'timestamp', 'day', 'month', 'year', 'dob', 'created_at', 'updated_at'])
             # Sample first 20 non-null values
-            sample_vals = non_null.head(20).astype(str).tolist()
+            sample_vals = eval_series.head(20).astype(str).tolist()
             if sample_vals:
                 valid_date_matches = 0
                 for v in sample_vals:
                     v_str = v.strip()
-                    # Skip pure digits if length != 8 (e.g. integers)
                     if v_str.isdigit() and len(v_str) < 6:
                         continue
                     try:
-                        # Attempt parsing
                         parsed = pd.to_datetime(v_str, errors='coerce')
                         if pd.notnull(parsed):
                             valid_date_matches += 1
@@ -249,21 +255,19 @@ class CSVDetector:
 
         # 3. Numerical check
         if pd.api.types.is_numeric_dtype(series):
-            # If all are integers and 100% unique and name ends with id, classify as identifier
             if is_id_name and unique_ratio == 1.0:
                 return 'identifier'
-            # If unique values are strictly 0 and 1, could be binary/categorical or numeric
-            if set(non_null.unique()).issubset({0, 1}) and total_valid > 5:
+            if set(eval_series.unique()).issubset({0, 1}) and total_valid > 5:
                 return 'categorical'
             return 'numerical'
 
         # Check if string/object column contains formatted numbers
         if series.dtype == 'object' or isinstance(series.dtype, pd.StringDtype) or str(series.dtype) in ('str', 'string'):
-            cleaned = non_null.astype(str).str.strip().str.replace(r'[$€£¥₹,% ]', '', regex=True)
+            cleaned = eval_series.astype(str).str.strip().str.replace(r'[$€£¥₹,% ]', '', regex=True)
             cleaned = cleaned.str.replace(r'^(?:Rs\.?|INR|USD|EUR|GBP)\s*', '', regex=True, case=False)
             cleaned = cleaned.str.replace(r'^\((.*)\)$', r'-\1', regex=True)
             coerced = pd.to_numeric(cleaned, errors='coerce')
-            if coerced.notnull().sum() / total_valid >= 0.70:
+            if coerced.notnull().sum() / eval_len >= 0.70:
                 if is_id_name and unique_ratio == 1.0:
                     return 'identifier'
                 return 'numerical'
@@ -289,10 +293,15 @@ class CSVDetector:
         missing_cells = int(df.isna().sum().sum())
         missing_ratio = missing_cells / total_cells if total_cells > 0 else 0.0
 
-        duplicate_rows = int(df.duplicated().sum())
-        duplicate_ratio = duplicate_rows / total_rows if total_rows > 0 else 0.0
+        if total_rows > 50_000:
+            sample_n = 50_000
+            dup_sample = int(df.head(sample_n).duplicated().sum())
+            duplicate_ratio = dup_sample / sample_n
+        else:
+            duplicate_rows = int(df.duplicated().sum())
+            duplicate_ratio = duplicate_rows / total_rows if total_rows > 0 else 0.0
 
-        empty_cols = sum(1 for col in df.columns if df[col].isna().sum() == total_rows)
+        empty_cols = int((df.isna().sum() == total_rows).sum())
 
         # Baseline score: 100
         score = 100.0
@@ -360,13 +369,19 @@ class CSVDetector:
 
         total_rows = len(df)
         total_cols = len(df.columns)
-        memory_usage_bytes = df.memory_usage(deep=True).sum()
+        if total_rows > 50_000:
+            sample_slice = df.head(20_000)
+            memory_usage_bytes = int(sample_slice.memory_usage(deep=True).sum() * (total_rows / 20_000))
+            duplicate_rows = int(round((df.head(50_000).duplicated().sum() / 50_000) * total_rows))
+        else:
+            memory_usage_bytes = int(df.memory_usage(deep=True).sum())
+            duplicate_rows = int(df.duplicated().sum())
+
         if memory_usage_bytes < 1024 * 1024:
             memory_fmt = f"{memory_usage_bytes / 1024:.1f} KB"
         else:
             memory_fmt = f"{memory_usage_bytes / (1024 * 1024):.2f} MB"
 
-        duplicate_rows = int(df.duplicated().sum())
         health_score = cls.calculate_health_score(df)
         domain_info = cls.detect_domain(df)
 
@@ -378,13 +393,16 @@ class CSVDetector:
 
         for col in df.columns:
             series = df[col]
+            if isinstance(series, pd.DataFrame):
+                series = series.iloc[:, 0]
             col_type = cls.classify_column(df, col)
             null_count = int(series.isna().sum())
             null_pct = round((null_count / total_rows * 100), 1) if total_rows > 0 else 0
-            unique_count = int(series.dropna().nunique())
+            eval_s = series.dropna().head(10_000) if total_rows > 10_000 else series.dropna()
+            unique_count = int(eval_s.nunique())
             
             # Top sample values
-            top_samples = [str(x) for x in series.dropna().unique()[:4]]
+            top_samples = [str(x) for x in eval_s.unique()[:4]]
 
             col_meta = {
                 'name': col,

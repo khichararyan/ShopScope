@@ -13,7 +13,7 @@
       Smart CSV Dataset Analytics
     </h1>
     <p style="color: var(--text-muted); font-size: 1.1rem; line-height: 1.6;">
-      Upload any structured CSV dataset (up to 16 MB). ShopScope automatically detects schema types, audits data health, recommends tailored analyses, and generates interactive Chart.js visualizations.
+      Upload any structured CSV dataset (supports 10+ lakh rows &amp; 100+ columns). ShopScope automatically detects schema types, audits data health, recommends tailored analyses, and generates interactive Chart.js visualizations &amp; correlation matrices.
     </p>
   </div>
 
@@ -26,7 +26,7 @@
       Drag & Drop your CSV dataset here
     </h3>
     <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">
-      Supports comma, semicolon, tab or pipe delimiters. Maximum file size: 16 MB.
+      Supports comma, semicolon, tab or pipe delimiters. High-speed streaming engine handles large multi-million row &amp; 100+ column CSVs.
     </p>
     <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
       <button type="button" class="btn btn-primary" id="btnBrowseFiles" onclick="document.getElementById('csvFileInput').click();">
@@ -265,5 +265,9 @@
   </div>
 </div>
 
+<script>
+  window.ShopScopeServerless = {{ 'true' if is_serverless else 'false' }};
+</script>
+<script src="/static/js/csv_stream_analyzer.js"></script>
 <script src="/static/js/csv_analytics.js"></script>
 {% endblock %}

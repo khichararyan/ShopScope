@@ -68,54 +68,213 @@ document.addEventListener('DOMContentLoaded', () => {
     clearDatasetBtn.addEventListener('click', clearActiveDataset);
   }
 
+  async function safeParseJsonResponse(res) {
+    const rawText = await res.text();
+    try {
+      return JSON.parse(rawText);
+    } catch (e) {
+      return {
+        success: false,
+        error: `Server returned HTTP ${res.status}${res.statusText ? ' (' + res.statusText + ')' : ''}`
+      };
+    }
+  }
+
   /**
-   * Uploads user CSV file
+   * Uploads user CSV file (standard upload for <=3.5 MB, chunked / streaming engine for large CSVs)
    */
-  function handleFileUpload(file) {
+  async function handleFileUpload(file) {
     if (!file.name.toLowerCase().endsWith('.csv')) {
       showStatus('Invalid file format. Please upload a .csv file.', 'danger');
       return;
     }
 
-    if (file.size > 16 * 1024 * 1024) {
-      showStatus('File size exceeds 16 MB limit. Please select a smaller dataset.', 'danger');
+    if (file.size === 0) {
+      showStatus('The selected CSV file is empty (0 bytes).', 'danger');
       return;
     }
 
-    // Cache file content in browser sessionStorage for resilience across serverless containers
-    const reader = new FileReader();
-    reader.onload = function(evt) {
+    const SERVERLESS_SAFE_LIMIT = 3.5 * 1024 * 1024; // 3.5 MB stays safely under Vercel 4.5 MB limit
+
+    if (file.size <= SERVERLESS_SAFE_LIMIT) {
       try {
-        sessionStorage.setItem('shopscope_active_csv_content', evt.target.result);
-        sessionStorage.setItem('shopscope_active_csv_name', file.name);
-      } catch (e) {
-        console.warn('Could not cache CSV in sessionStorage:', e);
-      }
-    };
-    reader.readAsText(file);
+        sessionStorage.removeItem('shopscope_stream_bundle');
+      } catch (e) {}
 
-    const formData = new FormData();
-    formData.append('file', file);
+      // Cache small CSV content in browser sessionStorage for resilience across serverless containers
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          sessionStorage.setItem('shopscope_active_csv_content', evt.target.result);
+          sessionStorage.setItem('shopscope_active_csv_name', file.name);
+        } catch (e) {
+          console.warn('Could not cache CSV in sessionStorage:', e);
+        }
+      };
+      reader.readAsText(file);
 
-    showStatus(`Uploading and profiling <strong>${escapeHtml(file.name)}</strong>...`, 'info', true);
+      const formData = new FormData();
+      formData.append('file', file);
 
-    fetch('/csv-analytics/upload', {
-      method: 'POST',
-      body: formData
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data.success) {
+      showStatus(`Uploading and profiling <strong>${escapeHtml(file.name)}</strong>...`, 'info', true);
+
+      try {
+        const res = await fetch('/csv-analytics/upload', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await safeParseJsonResponse(res);
+        if (res.ok && data.success) {
           showStatus(`Successfully loaded and analyzed <strong>${escapeHtml(data.original_name)}</strong>!`, 'success');
           renderDatasetProfile(data.profile);
         } else {
-          showStatus(`Error: ${data.error || 'Failed to process CSV'}`, 'danger');
+          showStatus(`Error: ${escapeHtml(data.error || 'Failed to process CSV')}`, 'danger');
         }
-      })
-      .catch(err => {
+      } catch (err) {
         console.error('Upload error:', err);
-        showStatus('Network error while uploading CSV dataset.', 'danger');
+        // Fallback to browser streaming engine if upload connection dropped
+        if (window.CSVStreamAnalyzer) {
+          await runBrowserStreamingUpload(file);
+        } else {
+          showStatus('Network error while uploading CSV dataset. Please check your connection and try again.', 'danger');
+        }
+      }
+      return;
+    }
+
+    // Large CSV (> 3.5 MB, including 10+ lakh rows & 100+ columns)
+    try {
+      sessionStorage.removeItem('shopscope_active_csv_content');
+      sessionStorage.setItem('shopscope_active_csv_name', file.name);
+    } catch (e) {}
+
+    if (window.ShopScopeServerless) {
+      await runBrowserStreamingUpload(file);
+      return;
+    }
+
+    await runChunkedServerUpload(file);
+  }
+
+  async function runChunkedServerUpload(file) {
+    const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB binary chunks
+    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+    const uploadId = 'up_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+
+    try {
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const blob = file.slice(start, end);
+
+        const fd = new FormData();
+        fd.append('upload_id', uploadId);
+        fd.append('chunk_index', String(i));
+        fd.append('total_chunks', String(totalChunks));
+        fd.append('chunk', blob, `${file.name}.part${i}`);
+
+        const pct = Math.min(82, Math.round(((i + 1) / totalChunks) * 80));
+        showStatus(`Uploading <strong>${escapeHtml(file.name)}</strong> (${sizeMb} MB) &mdash; chunk ${i + 1}/${totalChunks}...`, 'info', true, pct);
+
+        const res = await fetch('/csv-analytics/api/upload-chunk', {
+          method: 'POST',
+          body: fd
+        });
+        const data = await safeParseJsonResponse(res);
+
+        if (res.status === 409 || res.status === 413 || data.code === 'container_miss') {
+          console.warn('Chunk upload hit stateless boundary; switching to streaming analyzer fallback.');
+          await runBrowserStreamingUpload(file);
+          return;
+        }
+
+        if (!res.ok || !data.success) {
+          showStatus(`Error uploading chunk ${i + 1}: ${escapeHtml(data.error || 'Upload rejected')}`, 'danger');
+          return;
+        }
+      }
+
+      showStatus(`Processing all rows &amp; 100+ column engine for <strong>${escapeHtml(file.name)}</strong>...`, 'info', true, 90);
+
+      const compRes = await fetch('/csv-analytics/api/upload-complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          upload_id: uploadId,
+          filename: file.name,
+          total_chunks: totalChunks
+        })
       });
+      const compData = await safeParseJsonResponse(compRes);
+
+      if (compRes.status === 409 || compData.code === 'container_miss') {
+        await runBrowserStreamingUpload(file);
+        return;
+      }
+
+      if (compRes.ok && compData.success) {
+        showStatus(`Successfully streamed and analyzed <strong>${escapeHtml(compData.original_name)}</strong> (${(compData.profile.total_rows || 0).toLocaleString()} rows)!`, 'success');
+        renderDatasetProfile(compData.profile);
+      } else {
+        showStatus(`Error: ${escapeHtml(compData.error || 'Failed to finalize CSV dataset')}`, 'danger');
+      }
+    } catch (err) {
+      console.warn('Chunked upload interrupted, trying streaming fallback:', err);
+      if (window.CSVStreamAnalyzer) {
+        await runBrowserStreamingUpload(file);
+      } else {
+        showStatus('Network error while uploading large CSV dataset.', 'danger');
+      }
+    }
+  }
+
+  async function runBrowserStreamingUpload(file) {
+    if (!window.CSVStreamAnalyzer) {
+      showStatus('Streaming CSV module failed to load. Please refresh the page.', 'danger');
+      return;
+    }
+
+    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+    showStatus(`Streaming <strong>${escapeHtml(file.name)}</strong> (${sizeMb} MB) cleanly in browser chunks...`, 'info', true, 2);
+
+    try {
+      const bundle = await window.CSVStreamAnalyzer.analyzeFile(file, (pct, msg) => {
+        showStatus(`Analyzing <strong>${escapeHtml(file.name)}</strong> (${sizeMb} MB): ${escapeHtml(msg)}`, 'info', true, pct);
+      });
+
+      showStatus(`Syncing analytics profile for <strong>${escapeHtml(file.name)}</strong>...`, 'info', true, 96);
+
+      // Persist compact stream bundle in sessionStorage when possible for serverless resilience
+      try {
+        const serialized = JSON.stringify(bundle);
+        if (serialized.length < 3.2 * 1024 * 1024) {
+          sessionStorage.setItem('shopscope_stream_bundle', serialized);
+        } else {
+          const compact = { ...bundle, sample_csv: '' };
+          sessionStorage.setItem('shopscope_stream_bundle', JSON.stringify(compact));
+        }
+      } catch (e) {
+        console.warn('Could not cache stream bundle in sessionStorage:', e);
+      }
+
+      const res = await fetch('/csv-analytics/api/ingest-stream-summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bundle)
+      });
+      const data = await safeParseJsonResponse(res);
+
+      if (res.ok && data.success) {
+        showStatus(`Successfully analyzed <strong>${escapeHtml(data.original_name)}</strong> (${(data.profile.total_rows || 0).toLocaleString()} rows &times; ${data.profile.total_columns} cols)!`, 'success');
+        renderDatasetProfile(data.profile);
+      } else {
+        showStatus(`Error: ${escapeHtml(data.error || 'Failed to store streaming analysis')}`, 'danger');
+      }
+    } catch (err) {
+      console.error('Streaming analysis error:', err);
+      showStatus(`Could not analyze dataset: ${escapeHtml(err.message || 'Unknown error')}`, 'danger');
+    }
   }
 
   /**
@@ -126,6 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       sessionStorage.removeItem('shopscope_active_csv_content');
       sessionStorage.removeItem('shopscope_active_csv_name');
+      sessionStorage.removeItem('shopscope_stream_bundle');
     } catch (e) {}
 
     const originalText = btn.innerHTML;
@@ -181,6 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       sessionStorage.removeItem('shopscope_active_csv_content');
       sessionStorage.removeItem('shopscope_active_csv_name');
+      sessionStorage.removeItem('shopscope_stream_bundle');
     } catch (e) {}
 
     fetch('/csv-analytics/clear-session', { method: 'POST' })
@@ -194,23 +355,31 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
-   * Shows status message
+   * Shows status message (with optional progress bar for multi-MB streaming uploads)
    */
-  function showStatus(message, type, loading = false) {
+  function showStatus(message, type, loading = false, progressPct = null) {
     if (!uploadStatus) return;
     uploadStatus.style.display = 'block';
-    
+
     let alertClass = 'alert-info';
     let icon = 'fa-info-circle';
     if (type === 'success') { alertClass = 'alert-success'; icon = 'fa-circle-check'; }
     if (type === 'danger') { alertClass = 'alert-error'; icon = 'fa-triangle-exclamation'; }
 
+    const barHtml = (progressPct !== null && loading) ? `
+      <div style="margin-top: 0.65rem; background: rgba(15, 23, 42, 0.08); border-radius: 999px; height: 8px; overflow: hidden;">
+        <div style="width: ${Math.max(2, Math.min(100, progressPct))}%; height: 100%; background: var(--primary); transition: width 0.2s ease;"></div>
+      </div>
+    ` : '';
+
     uploadStatus.innerHTML = `
-      <div class="alert-box ${alertClass}" style="margin-top: 1.25rem;">
+      <div class="alert-box ${alertClass}" style="margin-top: 1.25rem; text-align: left;">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
           <i class="fa-solid ${loading ? 'fa-spinner fa-spin' : icon}"></i>
-          <span>${message}</span>
+          <span style="flex: 1;">${message}</span>
+          ${progressPct !== null && loading ? `<strong style="font-size: 0.85rem;">${progressPct}%</strong>` : ''}
         </div>
+        ${barHtml}
       </div>
     `;
   }
