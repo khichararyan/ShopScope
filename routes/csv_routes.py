@@ -306,6 +306,21 @@ def _ingest_bundle_into_cache(file_id, original_name, bundle_data, sample_csv=''
 
     profile = bundle_data.get('profile', {})
     profile['is_streaming_large'] = True
+    if 'column_counts' not in profile:
+        profile['column_counts'] = {
+            'numerical': len(profile.get('numerical_columns', [])),
+            'categorical': len(profile.get('categorical_columns', [])),
+            'datetime': len(profile.get('datetime_columns', [])),
+            'identifier': len(profile.get('identifier_columns', [])),
+            'total': profile.get('total_columns', len(profile.get('columns', [])))
+        }
+    if 'file_size' not in profile:
+        sz_b = int(profile.get('file_size_bytes', 0) or 0)
+        profile['file_size'] = f"{sz_b / (1024 * 1024):.2f} MB" if sz_b >= 1024 * 1024 else f"{sz_b / 1024:.1f} KB"
+    if 'memory_usage' not in profile:
+        profile['memory_usage'] = 'Streamed'
+    if 'duplicate_rows' not in profile:
+        profile['duplicate_rows'] = 0
     _STREAM_BUNDLES_CACHE[file_id] = {
         'profile': profile,
         'stats_summary': bundle_data.get('stats_summary', []),

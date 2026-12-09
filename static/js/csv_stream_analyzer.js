@@ -143,10 +143,15 @@
         best = d;
       }
     }
+    const defaultRecs = [
+      'Descriptive Statistics & IQR Outliers',
+      'Pearson Correlation Matrix',
+      'Interactive Chart Builder & Group-by Aggregator'
+    ];
     if (best && bestHits >= 2) {
-      return { domain: best.label, domain_key: best.key, icon: best.icon, confidence: Math.min(98, 55 + bestHits * 10) };
+      return { domain: best.label, domain_key: best.key, icon: best.icon, confidence: Math.min(98, 55 + bestHits * 10), recommended_analyses: defaultRecs };
     }
-    return { domain: 'General Tabular Dataset', domain_key: 'general', icon: 'fa-solid fa-table', confidence: 75 };
+    return { domain: 'General Tabular Dataset', domain_key: 'general', icon: 'fa-solid fa-table', confidence: 75, recommended_analyses: defaultRecs };
   }
 
   function computeQuantileSorted(sorted, q) {
@@ -355,6 +360,7 @@
     const numericalCols = [];
     const categoricalCols = [];
     const datetimeCols = [];
+    const identifierCols = [];
     const numericIndices = [];
     const statsSummary = [];
     const catSummary = [];
@@ -376,6 +382,7 @@
         numericIndices.push(c);
       } else if (/(_id|^id$|^code$)/i.test(st.name) && approxUnique > Math.min(totalRows * 0.8, 400)) {
         colType = 'identifier';
+        identifierCols.push(st.name);
         categoricalCols.push(st.name);
       } else {
         categoricalCols.push(st.name);
@@ -504,9 +511,19 @@
     }
     const sampleCsv = csvLines.join('\n');
 
+    const fileSizeFormatted = fileSize < 1024
+      ? `${fileSize} B`
+      : (fileSize < 1024 * 1024 ? `${(fileSize / 1024).toFixed(1)} KB` : `${(fileSize / (1024 * 1024)).toFixed(2)} MB`);
+    const estMemBytes = Math.round(fileSize * 1.45);
+    const memoryUsageFormatted = estMemBytes < 1024 * 1024
+      ? `${(estMemBytes / 1024).toFixed(1)} KB`
+      : `${(estMemBytes / (1024 * 1024)).toFixed(2)} MB`;
+
     const profile = {
       file_name: file.name,
+      file_size: fileSizeFormatted,
       file_size_bytes: fileSize,
+      memory_usage: memoryUsageFormatted,
       encoding: 'utf-8',
       delimiter,
       total_rows: totalRows,
@@ -517,9 +534,17 @@
       health_score: healthScore,
       domain: domainInfo,
       columns: columnsInfo,
+      column_counts: {
+        numerical: numericalCols.length,
+        categorical: categoricalCols.length,
+        datetime: datetimeCols.length,
+        identifier: identifierCols.length,
+        total: colCount
+      },
       numerical_columns: numericalCols,
       categorical_columns: categoricalCols,
       datetime_columns: datetimeCols,
+      identifier_columns: identifierCols,
       recommended_analyses: recommendations,
       preview_rows: previewRows,
       is_streaming_large: true

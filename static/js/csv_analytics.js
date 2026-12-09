@@ -394,22 +394,41 @@ document.addEventListener('DOMContentLoaded', () => {
     // Scroll smoothly to results
     datasetProfileArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
+    const healthScore = profile.health_score !== undefined ? profile.health_score : 100;
+    const colCounts = profile.column_counts || {
+      numerical: (profile.numerical_columns || []).length,
+      categorical: (profile.categorical_columns || []).length,
+      datetime: (profile.datetime_columns || []).length,
+      identifier: (profile.identifier_columns || []).length
+    };
+    const domainObj = profile.domain || {
+      domain: 'General Tabular Dataset',
+      icon: 'fa-solid fa-table',
+      confidence: 75,
+      recommended_analyses: []
+    };
+    const fileSizeText = profile.file_size || (
+      profile.file_size_bytes
+        ? `${(profile.file_size_bytes / (1024 * 1024)).toFixed(2)} MB`
+        : 'Ready'
+    );
+
     // Fill metadata fields
-    document.getElementById('profileFileName').textContent = profile.file_name;
-    document.getElementById('profileFileSize').textContent = profile.file_size;
-    document.getElementById('profileTotalRows').textContent = profile.total_rows.toLocaleString();
-    document.getElementById('profileTotalCols').textContent = profile.total_columns;
-    document.getElementById('profileMemory').textContent = profile.memory_usage;
-    document.getElementById('profileDuplicates').textContent = profile.duplicate_rows;
-    document.getElementById('profileHealthScore').textContent = profile.health_score + '%';
+    document.getElementById('profileFileName').textContent = profile.file_name || sessionStorage.getItem('shopscope_active_csv_name') || 'dataset.csv';
+    document.getElementById('profileFileSize').textContent = fileSizeText;
+    document.getElementById('profileTotalRows').textContent = (profile.total_rows || 0).toLocaleString();
+    document.getElementById('profileTotalCols').textContent = profile.total_columns || (profile.columns || []).length;
+    document.getElementById('profileMemory').textContent = profile.memory_usage || 'Optimized';
+    document.getElementById('profileDuplicates').textContent = profile.duplicate_rows !== undefined ? profile.duplicate_rows : 0;
+    document.getElementById('profileHealthScore').textContent = healthScore + '%';
 
     // Health score meter styling
     const healthBar = document.getElementById('profileHealthBar');
     if (healthBar) {
-      healthBar.style.width = profile.health_score + '%';
-      if (profile.health_score >= 85) {
+      healthBar.style.width = healthScore + '%';
+      if (healthScore >= 85) {
         healthBar.style.backgroundColor = '#10b981';
-      } else if (profile.health_score >= 65) {
+      } else if (healthScore >= 65) {
         healthBar.style.backgroundColor = '#f59e0b';
       } else {
         healthBar.style.backgroundColor = '#ef4444';
@@ -419,26 +438,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // Domain Info
     const domainBadge = document.getElementById('profileDomainBadge');
     if (domainBadge) {
-      domainBadge.innerHTML = `<i class="${profile.domain.icon}"></i> ${profile.domain.domain} <span style="opacity: 0.8; font-size: 0.8em;">(${profile.domain.confidence}% Match)</span>`;
+      domainBadge.innerHTML = `<i class="${domainObj.icon || 'fa-solid fa-table'}"></i> ${escapeHtml(domainObj.domain || 'General Dataset')} <span style="opacity: 0.8; font-size: 0.8em;">(${domainObj.confidence || 75}% Match)</span>`;
     }
 
     // Column breakdown pills
     const colBreakdown = document.getElementById('profileColBreakdown');
     if (colBreakdown) {
       colBreakdown.innerHTML = `
-        <span class="col-badge col-badge-num"><i class="fa-solid fa-hashtag"></i> ${profile.column_counts.numerical} Numerical</span>
-        <span class="col-badge col-badge-cat"><i class="fa-solid fa-font"></i> ${profile.column_counts.categorical} Categorical</span>
-        <span class="col-badge col-badge-date"><i class="fa-solid fa-calendar-days"></i> ${profile.column_counts.datetime} Datetime</span>
-        <span class="col-badge col-badge-id"><i class="fa-solid fa-key"></i> ${profile.column_counts.identifier} Identifier</span>
+        <span class="col-badge col-badge-num"><i class="fa-solid fa-hashtag"></i> ${colCounts.numerical || 0} Numerical</span>
+        <span class="col-badge col-badge-cat"><i class="fa-solid fa-font"></i> ${colCounts.categorical || 0} Categorical</span>
+        <span class="col-badge col-badge-date"><i class="fa-solid fa-calendar-days"></i> ${colCounts.datetime || 0} Datetime</span>
+        <span class="col-badge col-badge-id"><i class="fa-solid fa-key"></i> ${colCounts.identifier || 0} Identifier</span>
       `;
     }
 
     // Recommended analyses
     const recList = document.getElementById('profileRecommendedAnalyses');
-    if (recList && profile.domain.recommended_analyses) {
-      recList.innerHTML = profile.domain.recommended_analyses.map(item => `
+    if (recList && Array.isArray(domainObj.recommended_analyses)) {
+      recList.innerHTML = domainObj.recommended_analyses.map(item => `
         <li style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--text-main);">
-          <i class="fa-solid fa-circle-check" style="color: var(--accent);"></i> ${item}
+          <i class="fa-solid fa-circle-check" style="color: var(--accent);"></i> ${escapeHtml(typeof item === 'string' ? item : (item.title || ''))}
         </li>
       `).join('');
     }

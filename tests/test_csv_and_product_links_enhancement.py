@@ -355,7 +355,12 @@ class TestCSVAndProductLinksEnhancement(unittest.TestCase):
 
         ing = self.client.post('/csv-analytics/api/ingest-stream-summary', json=bundle)
         self.assertEqual(ing.status_code, 200)
-        self.assertTrue(ing.get_json()['success'])
+        ing_json = ing.get_json()
+        self.assertTrue(ing_json['success'])
+        self.assertIn('column_counts', ing_json['profile'])
+        self.assertEqual(ing_json['profile']['column_counts']['numerical'], 2)
+        self.assertIn('file_size', ing_json['profile'])
+        self.assertIn('memory_usage', ing_json['profile'])
 
         corr_res = self.client.post('/csv-analytics/api/correlations', json={})
         self.assertEqual(corr_res.status_code, 200)
